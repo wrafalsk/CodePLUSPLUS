@@ -1,100 +1,143 @@
 # SpotSwap — neighborhood street-parking handoffs
 
-SpotSwap takes the guesswork out of public street parking. Join your
-neighborhood's list, register your car's make/model, and let nearby drivers
-know when your spot is about to open up — either by pre-selecting a leaving
-time or by flipping on **"warming up"** status during the grace window
-(default 15 minutes) before you pull out. Drivers circling for a spot see a
-live, soonest-first list of spots opening near them, with the car to look
-for.
+SpotSwap takes the guesswork out of public street parking. Create an account,
+add your vehicle, and join your neighborhood's list. When you're about to
+leave a spot you say so — either by picking a leaving time or by switching on
+**"warming up"** during the grace window (default 15 minutes) before you pull
+out. Neighbors looking for parking see a live, soonest-first list of spots
+about to open, **filtered to the ones their own vehicle will actually fit**.
 
-Built as a **Progressive Web App**: one codebase that runs in any desktop or
-mobile browser and can be installed to a phone's home screen like a native
-app.
+It is a **Progressive Web App**: one codebase that runs in any desktop or
+mobile browser and can be installed to a phone's home screen.
 
-## Do users or their info need to be stored on the app or server?
+## Try it without installing anything
 
-Short answer: **yes, a minimal amount on the server — matching strangers'
-spots requires shared state — but far less than you'd think, and most of it
-can be ephemeral.** See [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md)
-for the full breakdown of what must live server-side, what can stay on the
-device, and what should be auto-deleted.
+Open [`spotswap-standalone.html`](spotswap-standalone.html) in a browser. It
+is the whole app in one file, with the server replaced by browser storage.
+Open it in a second tab and sign in with a different email to be a second
+neighbor, or use **Add a demo neighbor's spot** to try it alone. Sign-in codes
+appear on screen there, since a file can't send email.
 
-## Features (prototype)
+## How it works
 
-- **Join a neighborhood** with a pseudonym, your car's make/model/color, and
-  a neighborhood code (e.g. `maplewood-north`). No email, phone, or real
-  name required.
-- **Announce a departure** two ways:
-  - *Scheduled*: "I'm leaving at 5:40 PM" — pre-selected leaving time.
-  - *Warming up*: one tap starts the grace-period countdown (default
-    15 minutes, configurable — see below) so people know the spot is
-    opening imminently.
-- **Live spot feed** for your neighborhood, sorted soonest-first, showing
-  the departing car's description and approximate location (block-level
-  free-text like "Elm St between 3rd & 4th" — never a GPS pin of a home).
-  Updates arrive in real time over Server-Sent Events (~100 ms), with a
-  30-second poll as fallback.
-- **Claiming**: an arriving driver can tap *"I'm heading there"* so the
-  departing driver knows someone is coming, reducing wasted holds.
-- **Auto-expiry**: every announcement has a TTL. Expired spots vanish from
-  the feed and from the server.
+**Accounts, without passwords.** Enter your email, get a 6-digit code, and
+you're in; the first code for a new address creates the account. Then you set
+a display name, a neighborhood code (for example `maplewood-north`) and your
+vehicle.
 
-## Experimenting with the grace period
+**Vehicle size decides the match.** A parallel spot is about as long as the
+car that just left it, so each spot is compared with your vehicle's length:
 
-The 15-minute "warming the car" window is a hypothesis, not a constant. It
-is set via the `GRACE_PERIOD_MINUTES` env var, and the server logs an event
-for every announcement lifecycle transition (created → claimed → completed /
-expired). Those logs are the raw material for tuning the window per
-neighborhood based on real traffic: if spots routinely expire unclaimed,
-lengthen it; if claimers arrive to find the car long gone, shorten it.
+| Your vehicle is… | Shown as | Can you claim it? |
+|---|---|---|
+| the same length as the departing car, or shorter | ✓ Your car fits | Yes |
+| longer by up to 0.4 m (about 1.3 ft) | Tight | Yes |
+| longer than that | Too small | No — hidden by default |
 
-Until real traffic exists, `npm run simulate` sweeps grace periods over
-synthetic neighborhood traffic (Poisson arrivals, configurable driver
-behavior, seeded RNG for reproducibility) and reports claim rate, handoff
-success, give-ups, spots lost to the public, and average wait per window
-length:
+Lengths come from a built-in table of about 95 common models
+(`server/vehicles.js`). Spelling is forgiving ("chevy bolt", "F150 Lariat"),
+and if your vehicle isn't listed you pick a size class instead: compact,
+midsize, full-size or oversize.
+
+**Announcing and claiming.**
+
+- *Scheduled*: "I'm leaving at 5:40 PM".
+- *Warming up*: one tap starts the grace-period countdown.
+- An arriving driver taps **I'm heading there** to claim the spot, so the
+  person leaving knows someone is coming.
+- The feed updates live (about 100 ms, over Server-Sent Events, with a
+  30-second poll as fallback).
+- Every announcement deletes itself when it is completed, cancelled or
+  expired. Locations are block-level text you type — never GPS.
+
+## What is stored about users
+
+Accounts mean the server keeps an email address, display name, neighborhood
+and vehicle for each user. There are no passwords, parking locations are never
+kept, and an account can be deleted from inside the app. The full breakdown —
+what is stored, for how long, who can see it, and what a real deployment still
+needs — is in [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md).
+
+## Running it
+
+Only Node.js 18 or newer is required; there are no dependencies to install.
+
+```bash
+npm run dev     # http://localhost:3000, sign-in codes shown on screen
+npm start       # same, but codes are only printed in the server console
+npm test        # run the test suite
+```
+
+To use it from your phone, open your computer's LAN address on port 3000.
+
+Sign-in needs to send email, and that part is deliberately pluggable so the
+app stays dependency-free. Point `MAILER_MODULE` at a file that exports
+`async function sendLoginCode(email, code)` and connect it to your email
+provider. With `NODE_ENV=production` the server refuses sign-ins until a
+mailer is configured, rather than writing codes to the log.
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `PORT` | `3000` | HTTP port |
+| `GRACE_PERIOD_MINUTES` | `15` | Length of the "warming up" window |
+| `SCHEDULED_TTL_MINUTES` | `240` | How far ahead a departure may be scheduled |
+| `SPOT_MARGIN_M` | `0.4` | How much longer than the departing car a vehicle may be and still count as a tight fit |
+| `MAILER_MODULE` | — | Path to a module that delivers sign-in codes |
+| `DEV_SHOW_LOGIN_CODES` | off | Set to `1` to show codes in the browser; ignored in production |
+| `NODE_ENV` | — | `production` requires `MAILER_MODULE` and disables on-screen codes |
+
+The prototype keeps all data in memory, so **accounts are lost when the server
+restarts**. See the privacy doc for what a real deployment needs.
+
+## Tuning the two assumptions
+
+Both numbers the matching depends on are guesses until there is real traffic,
+and both are adjustable.
+
+**The grace period** (`GRACE_PERIOD_MINUTES`). The server logs an anonymous
+event for each step of an announcement's life (created, claimed, completed,
+expired). If spots keep expiring unclaimed, the window is too short; if
+claimers arrive to find the car long gone, it is too long. Until those logs
+exist, `npm run simulate` sweeps window lengths over synthetic traffic and
+reports claim rate, successful handoffs, give-ups and average wait:
 
 ```bash
 npm run simulate -- --hours 12 --departures 20 --seekers 24 --seed 42
 ```
 
-The behavioral distributions live in `tools/simulate.js` (`BEHAVIOR`) and
-are meant to be replaced with measurements from the lifecycle logs.
-
-## Running the prototype
-
-Zero runtime dependencies — only Node.js 18+ is required.
-
-```bash
-npm start          # serves app + API on http://localhost:3000
-```
-
-Open it on your phone by visiting your machine's LAN IP on port 3000, or
-deploy anywhere Node runs. Configuration via env vars:
-
-| Variable | Default | Purpose |
-|---|---|---|
-| `PORT` | `3000` | HTTP port |
-| `GRACE_PERIOD_MINUTES` | `15` | "Warming up" window length |
-| `SCHEDULED_TTL_MINUTES` | `240` | How far ahead a scheduled departure may be posted |
+**The sizing margin** (`SPOT_MARGIN_M`). The same log records each
+announcement's size class and each claim's fit, so the share of "tight" claims
+that end in a completed handoff shows whether 0.4 m is too generous or too
+strict.
 
 ## Repository layout
 
 ```
-server/server.js   Zero-dependency Node HTTP server: static files + JSON API + SSE
-server/store.js    In-memory data store with TTL sweeper + change bus (swap for a DB later)
-public/            Mobile-first PWA frontend (vanilla HTML/CSS/JS)
-tools/simulate.js  Grace-period experiment harness (synthetic traffic sweep)
-test/              node:test suites: store lifecycle + HTTP/SSE integration
-docs/              Architecture & privacy decisions
+server/server.js              HTTP server: static files, JSON API, live stream
+server/store.js               Accounts, sign-in, sessions, announcements (in memory)
+server/vehicles.js            Vehicle length table and the fit rule
+server/mailer.js              Pluggable delivery of sign-in codes
+public/                       The app (plain HTML, CSS and JavaScript)
+standalone/                   In-browser stand-in for the server, used by the demo
+tools/build-standalone.js     Builds spotswap-standalone.html from the files above
+tools/simulate.js             Grace-period experiment
+test/                         Sizing, store, HTTP API and standalone-build tests
+docs/DATA_AND_PRIVACY.md      What is stored and why
 ```
 
-Run the tests with `npm test` (no dependencies to install).
+`spotswap-standalone.html` is generated. After changing anything in `public/`,
+`standalone/` or `server/vehicles.js`, run `npm run build:standalone`; the
+tests fail if the committed file is out of date.
+
+## Known limits
+
+- Vehicle length is per model, not per year or trim.
+- Neighborhood codes are free text, so anyone can join any neighborhood.
+- Data is in memory only.
 
 ## Roadmap
 
-- Real neighborhood geofencing (opt-in coarse geolocation) instead of codes
-- Push notifications when a spot opens near a saved search
-- Reputation lite: completion rate, not identity
-- Native wrappers (Capacitor) if PWA install friction proves too high
+- A database for accounts
+- Verified neighborhoods (opt-in coarse location) instead of codes
+- Notifications when a spot that fits your vehicle opens up
+- Completion-rate reputation

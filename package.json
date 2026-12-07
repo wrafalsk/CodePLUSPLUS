@@ -6,8 +6,10 @@
   "main": "server/server.js",
   "scripts": {
     "start": "node server/server.js",
+    "dev": "DEV_SHOW_LOGIN_CODES=1 node server/server.js",
     "test": "node --test",
-    "simulate": "node tools/simulate.js"
+    "simulate": "node tools/simulate.js",
+    "build:standalone": "node tools/build-standalone.js"
   },
   "engines": {
     "node": ">=18"

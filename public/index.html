@@ -12,25 +12,68 @@
 <body>
   <header>
     <h1>🅿️ SpotSwap</h1>
-    <p id="hood-label" class="muted" hidden></p>
+    <p id="me-label" class="muted" hidden></p>
   </header>
 
-  <!-- Registration -->
-  <section id="view-register">
-    <h2>Join your neighborhood</h2>
-    <p class="muted">No email, no phone number, no real name. Your info stays
-      pseudonymous and your spot announcements auto-delete.</p>
-    <form id="register-form">
-      <label>Display name
-        <input name="name" required maxlength="40" placeholder="e.g. BlueHatchbackJess" autocomplete="off">
+  <!-- Sign in / sign up (same flow: the code creates the account on first use) -->
+  <section id="view-auth" hidden>
+    <h2>Sign in or create an account</h2>
+    <p class="muted">We'll email you a 6-digit code. No password to remember — or to leak.</p>
+
+    <form id="email-form">
+      <label>Email
+        <input name="email" type="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" inputmode="email">
       </label>
-      <label>Your car (make / model / color)
-        <input name="car" required maxlength="60" placeholder="e.g. Blue Honda Fit" autocomplete="off">
+      <button type="submit" class="primary">Email me a code</button>
+    </form>
+
+    <form id="code-form" hidden>
+      <p>Enter the code we sent to <strong id="code-email"></strong>.</p>
+      <p id="dev-code" class="note" hidden></p>
+      <label>6-digit code
+        <input name="code" required maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+      </label>
+      <button type="submit" class="primary">Sign in</button>
+      <button type="button" id="btn-change-email" class="link">Use a different email</button>
+    </form>
+  </section>
+
+  <!-- Profile & vehicle -->
+  <section id="view-profile" hidden>
+    <h2 id="profile-title">Set up your profile</h2>
+    <p class="muted">Your vehicle's size decides which spots you're matched with — a spot only fits you if the car leaving it is about as long as yours.</p>
+    <form id="profile-form">
+      <label>Display name (what neighbors see)
+        <input name="name" required maxlength="40" placeholder="e.g. Jess" autocomplete="off">
       </label>
       <label>Neighborhood code
         <input name="neighborhood" required maxlength="60" placeholder="e.g. maplewood-north" autocomplete="off">
       </label>
-      <button type="submit" class="primary">Join</button>
+
+      <fieldset>
+        <legend>Your vehicle</legend>
+        <label>Make
+          <input name="make" required maxlength="30" placeholder="e.g. Honda" list="make-list" autocomplete="off">
+        </label>
+        <label>Model
+          <input name="model" required maxlength="40" placeholder="e.g. Civic" list="model-list" autocomplete="off">
+        </label>
+        <label>Color (optional, helps people spot your car)
+          <input name="color" maxlength="20" placeholder="e.g. Blue" autocomplete="off">
+        </label>
+        <datalist id="make-list"></datalist>
+        <datalist id="model-list"></datalist>
+
+        <p id="vehicle-match" class="note" hidden></p>
+        <div id="size-picker" hidden>
+          <p class="small muted">Pick the closest size:</p>
+          <div id="size-options" class="size-options"></div>
+        </div>
+      </fieldset>
+
+      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or claimed, because those were matched to your current details.</p>
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="btn-profile-cancel" class="link" hidden>Cancel</button>
     </form>
   </section>
 
@@ -62,11 +105,21 @@
     </div>
 
     <h2>Spots opening near you</h2>
+    <label class="check">
+      <input type="checkbox" id="hide-too-small" checked>
+      Hide spots too small for my car
+    </label>
     <div id="spot-list" class="spot-list">
       <p class="muted">Loading…</p>
     </div>
+    <p id="hidden-note" class="muted small" hidden></p>
     <p class="muted small" id="grace-note"></p>
-    <button id="btn-logout" class="link">Leave neighborhood (clears this device)</button>
+
+    <div class="account-links">
+      <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
+      <button id="btn-logout" class="link">Sign out</button>
+      <button id="btn-delete" class="link danger">Delete account</button>
+    </div>
   </section>
 
   <script src="/app.js"></script>

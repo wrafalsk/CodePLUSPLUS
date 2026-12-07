@@ -1,370 +1,1546 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#1d4ed8">
-<title>SpotSwap — standalone demo</title>
-<style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1d4ed8">
+  <title>SpotSwap — standalone demo</title>
+  <style>
+:root {
+  --bg: #f4f6fb;
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #6b7280;
+  --primary: #1d4ed8;
+  --primary-text: #ffffff;
+  --accent: #d97706;
+  --border: #e5e7eb;
+  --danger: #b91c1c;
+  --ok: #047857;
+}
+
+@media (prefers-color-scheme: dark) {
   :root {
-    --bg:#f4f6fb; --card:#fff; --text:#111827; --muted:#6b7280;
-    --primary:#1d4ed8; --primary-text:#fff; --accent:#d97706;
-    --border:#e5e7eb; --danger:#b91c1c; --ok:#047857;
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --text: #f3f4f6;
+    --muted: #9ca3af;
+    --primary: #3b82f6;
+    --border: #2b2f3d;
+    --danger: #f87171;
+    --ok: #34d399;
+    --accent: #f59e0b;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg:#0f1117; --card:#1a1d27; --text:#f3f4f6; --muted:#9ca3af;
-      --primary:#3b82f6; --border:#2b2f3d; --danger:#f87171; --ok:#34d399;
-    }
-  }
-  * { box-sizing:border-box; }
-  body {
-    margin:0 auto; max-width:34rem; padding:0 1rem 3rem;
-    font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
-    background:var(--bg); color:var(--text); line-height:1.45;
-  }
-  header { padding:1rem 0 .25rem; }
-  h1 { margin:0; font-size:1.5rem; }
-  h2 { font-size:1.05rem; margin:1.25rem 0 .5rem; }
-  .muted { color:var(--muted); }
-  .small { font-size:.8rem; }
-  .demo-banner {
-    background:var(--card); border:1px dashed var(--border);
-    border-radius:.6rem; padding:.6rem .8rem; margin:.75rem 0;
-    font-size:.82rem; color:var(--muted);
-  }
-  .demo-banner b { color:var(--text); }
-  form label { display:block; margin:.75rem 0; font-size:.9rem; font-weight:600; }
-  input {
-    display:block; width:100%; margin-top:.3rem; padding:.65rem .75rem;
-    font-size:1rem; border:1px solid var(--border); border-radius:.5rem;
-    background:var(--card); color:var(--text);
-  }
-  input[type=number] { max-width:6rem; }
-  button {
-    padding:.65rem 1rem; font-size:1rem; border:1px solid var(--border);
-    border-radius:.5rem; background:var(--card); color:var(--text);
-    cursor:pointer; touch-action:manipulation;
-  }
-  button.primary { background:var(--primary); border-color:var(--primary); color:var(--primary-text); font-weight:600; }
-  button.big { width:100%; padding:.9rem; margin-top:.5rem; }
-  button.link { background:none; border:none; color:var(--muted); text-decoration:underline; font-size:.8rem; margin-top:2rem; padding:.25rem 0; }
-  .card { background:var(--card); border:1px solid var(--border); border-radius:.75rem; padding:.85rem 1rem; margin:.5rem 0; }
-  .card.mine { border-color:var(--primary); }
-  .card.warming { border-left:4px solid var(--accent); }
-  .car { font-weight:700; }
-  .when { font-size:.95rem; }
-  .loc { color:var(--muted); font-size:.85rem; }
-  .badge { display:inline-block; font-size:.7rem; font-weight:700; text-transform:uppercase; letter-spacing:.03em; padding:.1rem .45rem; border-radius:999px; background:var(--accent); color:#fff; vertical-align:middle; }
-  .badge.claimed { background:var(--primary); }
-  .badge.mine { background:var(--ok); }
-  .card-actions { margin-top:.5rem; display:flex; gap:.5rem; flex-wrap:wrap; }
-  .card-actions button { font-size:.85rem; padding:.45rem .8rem; }
-  .settings { display:flex; align-items:center; gap:.5rem; font-size:.85rem; color:var(--muted); margin-top:1rem; flex-wrap:wrap; }
-  .settings input { display:inline-block; margin:0; padding:.35rem .5rem; }
-  #toast { position:fixed; left:50%; bottom:1.25rem; transform:translateX(-50%); background:var(--text); color:var(--bg); padding:.6rem 1rem; border-radius:.5rem; font-size:.9rem; max-width:90%; z-index:10; }
-  .announce-buttons { display:flex; flex-direction:column; }
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0 auto;
+  max-width: 34rem;
+  padding: 0 1rem 3rem;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+}
+
+header { padding: 1rem 0 0.25rem; }
+h1 { margin: 0; font-size: 1.5rem; }
+h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+
+.muted { color: var(--muted); }
+.small { font-size: 0.8rem; }
+
+form label {
+  display: block;
+  margin: 0.75rem 0;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input {
+  display: block;
+  width: 100%;
+  margin-top: 0.3rem;
+  padding: 0.65rem 0.75rem;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--text);
+}
+
+button {
+  padding: 0.65rem 1rem;
+  font-size: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  background: var(--card);
+  color: var(--text);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+button.big { width: 100%; padding: 0.9rem; margin-top: 0.5rem; }
+button.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  font-size: 0.85rem;
+  padding: 0.5rem 0;
+}
+button.link.danger { color: var(--danger); }
+
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.25rem 1rem 1rem;
+  margin: 1rem 0;
+}
+legend { font-weight: 700; padding: 0 0.4rem; }
+
+.note {
+  font-size: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin: 0.75rem 0;
+}
+.note.ok { border-color: var(--ok); color: var(--ok); }
+.note.warn { border-color: var(--accent); }
+
+label.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+label.check input {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.15rem 0 0;
+  flex: none;
+  accent-color: var(--primary);
+}
+.size-options label.check {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--card);
+}
+
+.spot-list .size, .card .size { color: var(--muted); font-size: 0.85rem; }
+.fit {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  margin: 0.3rem 0;
+  border: 1px solid currentColor;
+}
+.fit.fits { color: var(--ok); }
+.fit.tight { color: var(--accent); }
+.fit.toobig { color: var(--danger); }
+.card.dim { opacity: 0.6; }
+button.danger-link {
+  background: none; border: none;
+  color: var(--danger);
+  text-decoration: underline;
+  font-size: 0.85rem;
+  padding: 0.25rem 0;
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  margin: 0.5rem 0;
+}
+
+.card.mine { border-color: var(--primary); }
+.card.warming { border-left: 4px solid var(--accent); }
+
+.spot-list .car { font-weight: 700; }
+.spot-list .when { font-size: 0.95rem; }
+.spot-list .loc { color: var(--muted); font-size: 0.85rem; }
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  vertical-align: middle;
+}
+.badge.claimed { background: var(--primary); }
+
+.card-actions { margin-top: 0.5rem; display: flex; gap: 0.5rem; }
+.card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  max-width: 90%;
+  z-index: 10;
+}
 </style>
 </head>
 <body>
-<header>
-  <h1>🅿️ SpotSwap</h1>
-  <p id="hood-label" class="muted" hidden></p>
-</header>
+  <header>
+    <h1>🅿️ SpotSwap</h1>
+    <p id="me-label" class="muted" hidden></p>
+  </header>
 
-<div class="demo-banner">
-  <b>Standalone demo.</b> No server, no sign-up, no data leaves this browser.
-  A real deployment matches strangers through a tiny server; here that shared
-  list is faked in this browser's storage. <b>Open this same file in a second
-  browser tab</b> to act as another neighbor and watch spots appear live — or
-  tap <b>“Add a demo neighbor”</b> to try the whole handoff in one tab.
-</div>
+  <!-- Sign in / sign up (same flow: the code creates the account on first use) -->
+  <section id="view-auth" hidden>
+    <h2>Sign in or create an account</h2>
+    <p class="muted">We'll email you a 6-digit code. No password to remember — or to leak.</p>
 
-<!-- Registration -->
-<section id="view-register">
-  <h2>Join your neighborhood</h2>
-  <p class="muted">No email, no phone number, no real name. Everything stays on
-    this device and your spot announcements auto-delete.</p>
-  <form id="register-form">
-    <label>Display name
-      <input name="name" required maxlength="40" placeholder="e.g. BlueHatchbackJess" autocomplete="off">
-    </label>
-    <label>Your car (make / model / color)
-      <input name="car" required maxlength="60" placeholder="e.g. Blue Honda Fit" autocomplete="off">
-    </label>
-    <label>Neighborhood code
-      <input name="neighborhood" required maxlength="60" value="maplewood-north" autocomplete="off">
-    </label>
-    <button type="submit" class="primary">Join</button>
-  </form>
-</section>
+    <form id="email-form">
+      <label>Email
+        <input name="email" type="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" inputmode="email">
+      </label>
+      <button type="submit" class="primary">Email me a code</button>
+    </form>
 
-<!-- Main app -->
-<section id="view-app" hidden>
-  <div id="my-spot-card" class="card mine" hidden></div>
+    <form id="code-form" hidden>
+      <p>Enter the code we sent to <strong id="code-email"></strong>.</p>
+      <p id="dev-code" class="note" hidden></p>
+      <label>6-digit code
+        <input name="code" required maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
+      </label>
+      <button type="submit" class="primary">Sign in</button>
+      <button type="button" id="btn-change-email" class="link">Use a different email</button>
+    </form>
+  </section>
 
-  <div id="announce-panel">
-    <h2>Leaving your spot?</h2>
-    <div class="announce-buttons">
-      <button id="btn-warming" class="primary big">🔥 Warming up now</button>
-      <button id="btn-schedule" class="big">🕐 Pick a leaving time</button>
+  <!-- Profile & vehicle -->
+  <section id="view-profile" hidden>
+    <h2 id="profile-title">Set up your profile</h2>
+    <p class="muted">Your vehicle's size decides which spots you're matched with — a spot only fits you if the car leaving it is about as long as yours.</p>
+    <form id="profile-form">
+      <label>Display name (what neighbors see)
+        <input name="name" required maxlength="40" placeholder="e.g. Jess" autocomplete="off">
+      </label>
+      <label>Neighborhood code
+        <input name="neighborhood" required maxlength="60" placeholder="e.g. maplewood-north" autocomplete="off">
+      </label>
+
+      <fieldset>
+        <legend>Your vehicle</legend>
+        <label>Make
+          <input name="make" required maxlength="30" placeholder="e.g. Honda" list="make-list" autocomplete="off">
+        </label>
+        <label>Model
+          <input name="model" required maxlength="40" placeholder="e.g. Civic" list="model-list" autocomplete="off">
+        </label>
+        <label>Color (optional, helps people spot your car)
+          <input name="color" maxlength="20" placeholder="e.g. Blue" autocomplete="off">
+        </label>
+        <datalist id="make-list"></datalist>
+        <datalist id="model-list"></datalist>
+
+        <p id="vehicle-match" class="note" hidden></p>
+        <div id="size-picker" hidden>
+          <p class="small muted">Pick the closest size:</p>
+          <div id="size-options" class="size-options"></div>
+        </div>
+      </fieldset>
+
+      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or claimed, because those were matched to your current details.</p>
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="btn-profile-cancel" class="link" hidden>Cancel</button>
+    </form>
+  </section>
+
+  <!-- Main app -->
+  <section id="view-app" hidden>
+    <div id="my-spot-card" class="card mine" hidden></div>
+
+    <div id="announce-panel">
+      <h2>Leaving your spot?</h2>
+      <div class="announce-buttons">
+        <button id="btn-warming" class="primary big">🔥 Warming up now</button>
+        <button id="btn-schedule" class="big">🕐 Pick a leaving time</button>
+      </div>
+      <form id="schedule-form" hidden>
+        <label>Leaving at
+          <input type="time" name="time" required>
+        </label>
+        <label>Where's the spot? (block-level, please)
+          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
+        </label>
+        <button type="submit" class="primary">Announce</button>
+      </form>
+      <form id="warming-form" hidden>
+        <label>Where's the spot? (block-level, please)
+          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
+        </label>
+        <button type="submit" class="primary">Start countdown</button>
+      </form>
     </div>
-    <form id="schedule-form" hidden>
-      <label>Leaving at <input type="time" name="time" required></label>
-      <label>Where's the spot? (block-level, please)
-        <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-      </label>
-      <button type="submit" class="primary">Announce</button>
-    </form>
-    <form id="warming-form" hidden>
-      <label>Where's the spot? (block-level, please)
-        <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-      </label>
-      <button type="submit" class="primary">Start countdown</button>
-    </form>
-  </div>
 
-  <h2>Spots opening near you</h2>
-  <div id="spot-list"></div>
-
-  <button id="btn-demo" class="big" style="margin-top:.75rem">🧑‍🤝‍🧑 Add a demo neighbor’s spot</button>
-
-  <div class="settings">
-    <label style="font-weight:600">“Warming up” window
-      <input id="grace-input" type="number" min="1" max="60" step="1">
+    <h2>Spots opening near you</h2>
+    <label class="check">
+      <input type="checkbox" id="hide-too-small" checked>
+      Hide spots too small for my car
     </label>
-    <span>minutes — experiment with the grace period.</span>
-  </div>
-  <p class="muted small" id="grace-note"></p>
-  <button id="btn-logout" class="link">Leave neighborhood (clears this device)</button>
-</section>
+    <div id="spot-list" class="spot-list">
+      <p class="muted">Loading…</p>
+    </div>
+    <p id="hidden-note" class="muted small" hidden></p>
+    <p class="muted small" id="grace-note"></p>
 
+    <div class="account-links">
+      <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
+      <button id="btn-logout" class="link">Sign out</button>
+      <button id="btn-delete" class="link danger">Delete account</button>
+    </div>
+  </section>
+
+  <script>
+window.SpotVehicles = (function () {
+const module = { exports: {} };
+const process = { env: {} };
+'use strict';
+
+// Vehicle dimensions and the spot-sizing rules.
+//
+// Pure JS with no require() calls on purpose: this exact file is also inlined
+// into the standalone browser demo, so the sizing rules have one source of
+// truth.
+//
+// THE RULE: a parallel spot is at least as long as the car that just left it,
+// plus a little slack to the cars in front and behind. So:
+//   - your car is no longer than the departing car      -> "fits"
+//   - your car is longer, but within SPOT_MARGIN_M      -> "tight"
+//   - your car is longer than that                      -> "too-big"
+// Length is the constraint that matters for street parking; width and height
+// rarely decide whether a car goes into a gap.
+
+const envMargin = Number(process.env.SPOT_MARGIN_M);
+const SPOT_MARGIN_M = Number.isFinite(envMargin) && envMargin >= 0 ? envMargin : 0.4;
+
+// Ordered smallest to largest. maxLengthM is null for the open-ended top class.
+// typicalLengthM is what we assume when a user only picks a class.
+const SIZE_CLASSES = [
+  { id: 'compact', label: 'Compact', maxLengthM: 4.4, typicalLengthM: 4.1, examples: 'Honda Fit, Mini Cooper, VW Golf' },
+  { id: 'midsize', label: 'Midsize', maxLengthM: 4.85, typicalLengthM: 4.65, examples: 'Civic, Corolla, RAV4, Model 3' },
+  { id: 'fullsize', label: 'Full-size', maxLengthM: 5.3, typicalLengthM: 5.05, examples: 'Accord, Outback, Highlander, minivans' },
+  { id: 'oversize', label: 'Oversize', maxLengthM: null, typicalLengthM: 5.8, examples: 'F-150, Suburban, Sprinter van' },
+];
+
+// [make, model, overall length in meters]. Approximate current-generation
+// figures for common US-market vehicles; trims and model years vary by a few
+// centimeters, which the "tight" band absorbs.
+const ROWS = [
+  ['Smart', 'Fortwo', 2.69],
+  ['Fiat', '500', 3.57],
+  ['Chevrolet', 'Spark', 3.64],
+  ['Mini', 'Cooper', 3.86],
+  ['Mini', 'Hardtop', 3.86],
+  ['Mini', 'Countryman', 4.43],
+  ['Mazda', 'MX-5 Miata', 3.91],
+  ['Mazda', 'Miata', 3.91],
+  ['Mazda', 'Mazda3', 4.46],
+  ['Mazda', 'CX-30', 4.4],
+  ['Mazda', 'CX-5', 4.58],
+  ['Mazda', 'CX-9', 5.07],
+  ['Honda', 'Fit', 4.1],
+  ['Honda', 'HR-V', 4.57],
+  ['Honda', 'Civic', 4.67],
+  ['Honda', 'CR-V', 4.69],
+  ['Honda', 'Accord', 4.97],
+  ['Honda', 'Pilot', 5.09],
+  ['Honda', 'Odyssey', 5.21],
+  ['Toyota', 'Yaris', 4.0],
+  ['Toyota', 'Prius', 4.6],
+  ['Toyota', 'RAV4', 4.6],
+  ['Toyota', 'Corolla', 4.63],
+  ['Toyota', '4Runner', 4.83],
+  ['Toyota', 'Camry', 4.92],
+  ['Toyota', 'Highlander', 4.95],
+  ['Toyota', 'Sienna', 5.18],
+  ['Toyota', 'Tacoma', 5.39],
+  ['Toyota', 'Tundra', 5.93],
+  ['Nissan', 'Versa', 4.5],
+  ['Nissan', 'Leaf', 4.48],
+  ['Nissan', 'Sentra', 4.64],
+  ['Nissan', 'Rogue', 4.65],
+  ['Nissan', 'Altima', 4.9],
+  ['Hyundai', 'Kona', 4.35],
+  ['Hyundai', 'Elantra', 4.68],
+  ['Hyundai', 'Tucson', 4.63],
+  ['Hyundai', 'Sonata', 4.9],
+  ['Hyundai', 'Santa Fe', 4.83],
+  ['Kia', 'Soul', 4.2],
+  ['Kia', 'Forte', 4.64],
+  ['Kia', 'Sportage', 4.66],
+  ['Kia', 'Telluride', 5.0],
+  ['Volkswagen', 'Golf', 4.28],
+  ['Volkswagen', 'Jetta', 4.74],
+  ['Volkswagen', 'Tiguan', 4.7],
+  ['Volkswagen', 'Atlas', 5.1],
+  ['Subaru', 'Impreza', 4.48],
+  ['Subaru', 'Crosstrek', 4.48],
+  ['Subaru', 'Forester', 4.64],
+  ['Subaru', 'Outback', 4.87],
+  ['Subaru', 'Ascent', 5.0],
+  ['Chevrolet', 'Bolt', 4.14],
+  ['Chevrolet', 'Malibu', 4.93],
+  ['Chevrolet', 'Equinox', 4.65],
+  ['Chevrolet', 'Tahoe', 5.35],
+  ['Chevrolet', 'Suburban', 5.73],
+  ['Chevrolet', 'Silverado', 5.89],
+  ['Ford', 'Escape', 4.59],
+  ['Ford', 'Mustang', 4.79],
+  ['Ford', 'Bronco Sport', 4.39],
+  ['Ford', 'Bronco', 4.81],
+  ['Ford', 'Explorer', 5.05],
+  ['Ford', 'Expedition', 5.33],
+  ['Ford', 'Transit', 5.59],
+  ['Ford', 'F-150', 5.89],
+  ['Jeep', 'Renegade', 4.24],
+  ['Jeep', 'Compass', 4.4],
+  ['Jeep', 'Wrangler', 4.79],
+  ['Jeep', 'Cherokee', 4.65],
+  ['Jeep', 'Grand Cherokee', 4.91],
+  ['Ram', '1500', 5.92],
+  ['GMC', 'Sierra', 5.89],
+  ['GMC', 'Yukon', 5.33],
+  ['Chrysler', 'Pacifica', 5.19],
+  ['Dodge', 'Charger', 5.04],
+  ['Dodge', 'Durango', 5.1],
+  ['Tesla', 'Model 3', 4.69],
+  ['Tesla', 'Model Y', 4.75],
+  ['Tesla', 'Model S', 5.02],
+  ['Tesla', 'Model X', 5.06],
+  ['Tesla', 'Cybertruck', 5.68],
+  ['Rivian', 'R1T', 5.51],
+  ['Rivian', 'R1S', 5.1],
+  ['BMW', '3 Series', 4.71],
+  ['BMW', 'X3', 4.72],
+  ['BMW', 'X5', 4.92],
+  ['Audi', 'A4', 4.76],
+  ['Audi', 'Q5', 4.68],
+  ['Mercedes-Benz', 'C-Class', 4.75],
+  ['Mercedes-Benz', 'GLC', 4.72],
+  ['Mercedes-Benz', 'Sprinter', 5.93],
+  ['Lexus', 'RX', 4.89],
+  ['Volvo', 'XC60', 4.71],
+  ['Volvo', 'XC90', 4.95],
+];
+
+const MAKE_ALIASES = {
+  chevy: 'chevrolet',
+  vw: 'volkswagen',
+  mercedes: 'mercedesbenz',
+  benz: 'mercedesbenz',
+  merc: 'mercedesbenz',
+  toyata: 'toyota',
+  hyundia: 'hyundai',
+};
+
+// "F-150", "f150" and "F 150" all normalize to the same key.
+function norm(text) {
+  return String(text || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+function normMake(make) {
+  const key = norm(make);
+  return MAKE_ALIASES[key] || key;
+}
+
+const byMake = new Map(); // normalized make -> [{ make, model, modelKey, lengthM }]
+for (const [make, model, lengthM] of ROWS) {
+  const makeKey = normMake(make);
+  if (!byMake.has(makeKey)) byMake.set(makeKey, []);
+  byMake.get(makeKey).push({ make, model, modelKey: norm(model), lengthM });
+}
+
+function classifyLength(lengthM) {
+  for (const cls of SIZE_CLASSES) {
+    if (cls.maxLengthM === null || lengthM <= cls.maxLengthM) return cls.id;
+  }
+  return SIZE_CLASSES[SIZE_CLASSES.length - 1].id;
+}
+
+function sizeClass(id) {
+  return SIZE_CLASSES.find((c) => c.id === id) || null;
+}
+
+// Returns { make, model, lengthM, sizeClass } with canonical spelling, or null.
+// Trim suffixes are tolerated: "Civic Si" and "F-150 Lariat" still match.
+function lookupVehicle(make, model) {
+  const candidates = byMake.get(normMake(make));
+  const modelKey = norm(model);
+  if (!candidates || !modelKey) return null;
+  let best = candidates.find((c) => c.modelKey === modelKey);
+  if (!best) {
+    best = candidates
+      .filter((c) => modelKey.startsWith(c.modelKey))
+      .sort((a, b) => b.modelKey.length - a.modelKey.length)[0];
+  }
+  if (!best) return null;
+  return {
+    make: best.make,
+    model: best.model,
+    lengthM: best.lengthM,
+    sizeClass: classifyLength(best.lengthM),
+  };
+}
+
+function fail(status, message, code) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+function clean(text, max) {
+  return String(text || '').trim().replace(/\s+/g, ' ').slice(0, max);
+}
+
+// Turns what the user typed into a stored vehicle. A catalog match wins
+// (it's more precise than a class); otherwise the user's size class is used.
+function resolveVehicle(input) {
+  const make = clean(input && input.make, 30);
+  const model = clean(input && input.model, 40);
+  const color = clean(input && input.color, 20);
+  if (!make || !model) throw fail(400, 'vehicle make and model are required');
+
+  const match = lookupVehicle(make, model);
+  let resolved;
+  if (match) {
+    resolved = { make: match.make, model: match.model, lengthM: match.lengthM, sizeClass: match.sizeClass, source: 'catalog' };
+  } else {
+    const cls = sizeClass(input && input.sizeClass);
+    if (!cls) {
+      throw fail(400, "we don't have dimensions for that vehicle yet — pick the closest size class", 'UNKNOWN_VEHICLE');
+    }
+    resolved = { make, model, lengthM: cls.typicalLengthM, sizeClass: cls.id, source: 'class' };
+  }
+  resolved.color = color;
+  resolved.label = [color, resolved.make, resolved.model].filter(Boolean).join(' ');
+  return resolved;
+}
+
+// Would a vehicle of arrivingLengthM fit the spot a departingLengthM vehicle
+// is leaving? extraM is how much longer the arriving vehicle is (<= 0 means
+// it is the same length or shorter).
+function fitFor(departingLengthM, arrivingLengthM) {
+  const extraM = Math.round((arrivingLengthM - departingLengthM) * 100) / 100;
+  let fit;
+  if (extraM <= 0) fit = 'fits';
+  else if (extraM <= SPOT_MARGIN_M) fit = 'tight';
+  else fit = 'too-big';
+  return { fit, extraM };
+}
+
+function listVehicles() {
+  return ROWS.map(([make, model, lengthM]) => ({ make, model, lengthM, sizeClass: classifyLength(lengthM) }));
+}
+
+module.exports = {
+  SPOT_MARGIN_M,
+  SIZE_CLASSES,
+  classifyLength,
+  lookupVehicle,
+  resolveVehicle,
+  fitFor,
+  listVehicles,
+};
+
+return module.exports;
+})();
+</script>
+<script>
+// In-browser stand-in for server/server.js + server/store.js, used only by the
+// standalone demo. It answers the app's /api/ requests from localStorage so
+// the real UI (public/app.js) runs unchanged from a single file, with no
+// server. Sizing comes from the real server/vehicles.js, inlined as
+// window.SpotVehicles.
+//
+// Demo shortcuts that the real server does NOT take: accounts and codes sit in
+// plain localStorage, and the sign-in code is handed straight to the page
+// because a file can't send email.
+(function () {
+  'use strict';
+
+  const V = window.SpotVehicles;
+  const DB_KEY = 'spotswap.demo.db';
+  const GRACE_KEY = 'spotswap.demo.grace';
+  const SCHEDULED_TTL_MINUTES = 240;
+
+  // Each tab keeps its own session, so each tab can be a different neighbor,
+  // while the "server" data below is shared by every tab.
+  window.SPOTSWAP_SESSION_STORAGE = window.sessionStorage;
+
+  // ---------- change notifications (replaces the SSE stream) ----------
+
+  const listeners = new Set();
+  const fire = () => listeners.forEach((fn) => fn());
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('spotswap-demo') : null;
+  if (channel) channel.onmessage = fire;
+  window.addEventListener('storage', (e) => {
+    if (e.key === DB_KEY) fire();
+  });
+  function notify() {
+    if (channel) channel.postMessage('change');
+    fire();
+  }
+
+  // ---------- storage ----------
+
+  const uid = () => Math.random().toString(36).slice(2, 12);
+
+  function save(db) {
+    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  }
+
+  function load() {
+    let db = null;
+    try {
+      db = JSON.parse(localStorage.getItem(DB_KEY));
+    } catch {
+      /* start fresh */
+    }
+    if (!db || !db.users) db = { users: {}, sessions: {}, codes: {}, spots: [] };
+    const now = Date.now();
+    const live = db.spots.filter((s) => s.expiresAt > now); // TTL sweep on read
+    if (live.length !== db.spots.length) {
+      db.spots = live;
+      save(db);
+    }
+    return db;
+  }
+
+  function graceMinutes() {
+    const n = Number(localStorage.getItem(GRACE_KEY));
+    return n >= 1 && n <= 60 ? n : 15;
+  }
+
+  function fail(status, message, code) {
+    return Object.assign(new Error(message), { status, code });
+  }
+
+  function normalizeEmail(email) {
+    const value = String(email || '').trim().toLowerCase();
+    if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+      throw fail(400, 'enter a valid email address');
+    }
+    return value;
+  }
+
+  function normalizeNeighborhood(n) {
+    return String(n || '').toLowerCase().trim().replace(/\s+/g, '-').slice(0, 60);
+  }
+
+  const profileComplete = (u) => !!(u.name && u.neighborhood && u.vehicle);
+
+  function selfView(u) {
+    return { id: u.id, email: u.email, name: u.name, neighborhood: u.neighborhood, vehicle: u.vehicle, profileComplete: profileComplete(u) };
+  }
+
+  function spotView(s, viewer) {
+    const mine = s.userId === viewer.id;
+    const fit = mine || !viewer.vehicle ? null : V.fitFor(s.vehicleLengthM, viewer.vehicle.lengthM);
+    return {
+      id: s.id, car: s.car, sizeClass: s.sizeClass, vehicleLengthM: s.vehicleLengthM,
+      ownerName: s.ownerName, locationText: s.locationText, mode: s.mode,
+      leavingAt: s.leavingAt, expiresAt: s.expiresAt, status: s.status, claimerName: s.claimerName,
+      isMine: mine, claimedByMe: s.claimedBy === viewer.id,
+      fit: fit ? fit.fit : null, extraM: fit ? fit.extraM : null,
+    };
+  }
+
+  function releaseUserState(db, userId) {
+    db.spots = db.spots.filter((s) => s.userId !== userId);
+    for (const s of db.spots) {
+      if (s.claimedBy === userId) {
+        s.claimedBy = null;
+        s.claimerName = null;
+        s.status = 'open';
+      }
+    }
+  }
+
+  function buildSpot(owner, { mode, leavingAt, locationText }) {
+    const now = Date.now();
+    const grace = graceMinutes() * 60000;
+    let leaving, expires;
+    if (mode === 'warming') {
+      leaving = now + grace;
+      expires = leaving;
+    } else {
+      leaving = Number(leavingAt);
+      if (!Number.isFinite(leaving) || leaving <= now) throw fail(400, 'leavingAt must be a future timestamp');
+      if (leaving - now > SCHEDULED_TTL_MINUTES * 60000) throw fail(400, `leavingAt must be within ${SCHEDULED_TTL_MINUTES} minutes`);
+      expires = leaving + grace;
+    }
+    return {
+      id: uid(), userId: owner.id, bot: !!owner.bot, neighborhood: owner.neighborhood,
+      car: owner.vehicle.label, vehicleLengthM: owner.vehicle.lengthM, sizeClass: owner.vehicle.sizeClass,
+      ownerName: owner.name, locationText: String(locationText || '').slice(0, 100),
+      mode: mode === 'warming' ? 'warming' : 'scheduled',
+      leavingAt: leaving, expiresAt: expires, createdAt: now,
+      claimedBy: null, claimerName: null, status: 'open',
+    };
+  }
+
+  // ---------- the API ----------
+
+  function handle(method, path, query, body, token) {
+    const db = load();
+    const route = `${method} ${path}`;
+    const me = db.users[db.sessions[token]] || null;
+    const requireUser = () => {
+      if (!me) throw fail(401, 'sign in required');
+      return me;
+    };
+    const requireProfile = () => {
+      if (!profileComplete(requireUser())) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
+      return me;
+    };
+
+    if (route === 'GET /api/config') {
+      return { gracePeriodMinutes: graceMinutes(), spotMarginM: V.SPOT_MARGIN_M, sizeClasses: V.SIZE_CLASSES };
+    }
+    if (route === 'GET /api/vehicles') return { vehicles: V.listVehicles() };
+    if (route === 'GET /api/vehicles/lookup') {
+      return { match: V.lookupVehicle(query.get('make'), query.get('model')) };
+    }
+
+    if (route === 'POST /api/auth/request') {
+      const email = normalizeEmail(body.email);
+      const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
+      db.codes[email] = { code, expiresAt: Date.now() + 10 * 60000 };
+      save(db);
+      return { ok: true, devCode: code };
+    }
+
+    if (route === 'POST /api/auth/verify') {
+      const email = normalizeEmail(body.email);
+      const entry = db.codes[email];
+      if (!entry || entry.expiresAt <= Date.now() || entry.code !== String(body.code || '').trim()) {
+        throw fail(401, 'that code is incorrect or has expired');
+      }
+      delete db.codes[email];
+      let user = Object.values(db.users).find((u) => u.email === email);
+      if (!user) {
+        user = { id: uid(), email, name: '', neighborhood: '', vehicle: null };
+        db.users[user.id] = user;
+      }
+      const newToken = uid() + uid();
+      db.sessions[newToken] = user.id;
+      save(db);
+      return { token: newToken, user: selfView(user) };
+    }
+
+    if (route === 'POST /api/auth/logout') {
+      delete db.sessions[token];
+      save(db);
+      return { ok: true };
+    }
+
+    if (route === 'GET /api/me') return { user: selfView(requireUser()) };
+
+    if (route === 'PUT /api/me') {
+      requireUser();
+      const name = String(body.name || '').trim().slice(0, 40);
+      const neighborhood = normalizeNeighborhood(body.neighborhood);
+      if (!name) throw fail(400, 'display name is required');
+      if (!neighborhood) throw fail(400, 'neighborhood is required');
+      const vehicle = V.resolveVehicle(body.vehicle || {});
+      releaseUserState(db, me.id);
+      Object.assign(me, { name, neighborhood, vehicle });
+      save(db);
+      notify();
+      return { user: selfView(me) };
+    }
+
+    if (route === 'DELETE /api/me') {
+      requireUser();
+      releaseUserState(db, me.id);
+      for (const [key, userId] of Object.entries(db.sessions)) {
+        if (userId === me.id) delete db.sessions[key];
+      }
+      delete db.users[me.id];
+      save(db);
+      notify();
+      return { ok: true };
+    }
+
+    if (route === 'POST /api/stream-ticket') {
+      requireUser();
+      return { ticket: 'demo' };
+    }
+
+    if (route === 'GET /api/spots') {
+      requireUser();
+      const spots = db.spots
+        .filter((s) => s.neighborhood === me.neighborhood)
+        .sort((a, b) => a.leavingAt - b.leavingAt)
+        .map((s) => spotView(s, me));
+      return { neighborhood: me.neighborhood, spots };
+    }
+
+    if (route === 'POST /api/spots') {
+      requireProfile();
+      const spot = buildSpot(me, body);
+      db.spots = db.spots.filter((s) => s.userId !== me.id); // one active per user
+      db.spots.push(spot);
+      save(db);
+      notify();
+      return { status: 201, spot: spotView(spot, me) };
+    }
+
+    const action = path.match(/^\/api\/spots\/([\w-]+)\/(claim|complete|cancel)$/);
+    if (method === 'POST' && action) {
+      requireUser();
+      const [, spotId, verb] = action;
+      const spot = db.spots.find((s) => s.id === spotId);
+
+      if (verb === 'claim') {
+        requireProfile();
+        if (!spot || spot.neighborhood !== me.neighborhood) throw fail(404, 'announcement not found');
+        if (spot.userId === me.id) throw fail(400, "you can't claim your own spot");
+        if (spot.claimedBy && spot.claimedBy !== me.id) throw fail(409, 'spot already claimed');
+        if (V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit === 'too-big') {
+          throw fail(409, `this spot is too small for your ${me.vehicle.make} ${me.vehicle.model}`, 'TOO_SMALL');
+        }
+        spot.claimedBy = me.id;
+        spot.claimerName = me.name;
+        spot.status = 'claimed';
+        save(db);
+        notify();
+        if (spot.bot) scheduleBotDeparture(spot.id);
+        return { spot: spotView(spot, me) };
+      }
+
+      if (spot && spot.userId !== me.id) throw fail(403, 'only the announcer can do that');
+      if (!spot && verb === 'complete') throw fail(404, 'announcement not found');
+      db.spots = db.spots.filter((s) => s.id !== spotId);
+      save(db);
+      notify();
+      return { ok: true };
+    }
+
+    throw fail(404, 'not found');
+  }
+
+  // A demo neighbor "pulls out" a few seconds after you claim their spot.
+  function scheduleBotDeparture(spotId) {
+    setTimeout(() => {
+      const db = load();
+      if (!db.spots.some((s) => s.id === spotId)) return;
+      db.spots = db.spots.filter((s) => s.id !== spotId);
+      save(db);
+      notify();
+      if (typeof window.toast === 'function') window.toast('The demo neighbor pulled out — the spot is yours! 🎉');
+    }, 6000);
+  }
+
+  // ---------- wire it in place of the network ----------
+
+  const realFetch = window.fetch ? window.fetch.bind(window) : null;
+  window.fetch = async function (input, init = {}) {
+    const url = new URL(typeof input === 'string' ? input : input.url, 'http://demo.local');
+    if (!url.pathname.startsWith('/api/')) return realFetch(input, init);
+
+    const auth = (init.headers && init.headers.Authorization) || '';
+    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
+    let status = 200;
+    let payload;
+    try {
+      const body = init.body ? JSON.parse(init.body) : {};
+      payload = handle((init.method || 'GET').toUpperCase(), url.pathname, url.searchParams, body, token);
+      if (payload.status) {
+        status = payload.status;
+        delete payload.status;
+      }
+    } catch (err) {
+      status = err.status || 500;
+      payload = { error: err.message, ...(err.code ? { code: err.code } : {}) };
+    }
+    return new Response(JSON.stringify(payload), {
+      status,
+      headers: { 'Content-Type': 'application/json' },
+    });
+  };
+
+  window.EventSource = function DemoEventSource() {
+    const handlers = new Set();
+    const onChange = () => handlers.forEach((fn) => fn({ data: '{}' }));
+    listeners.add(onChange);
+    this.addEventListener = (type, fn) => {
+      if (type === 'update') handlers.add(fn);
+    };
+    this.close = () => listeners.delete(onChange);
+    this.onerror = null;
+  };
+
+  // ---------- extras for the demo controls ----------
+
+  const pick = (list) => list[Math.floor(Math.random() * list.length)];
+  const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor'];
+  const COLORS = ['Silver', 'Red', 'White', 'Green', 'Black', 'Grey', 'Blue'];
+  const LOCATIONS = [
+    'Elm St between 3rd & 4th', 'Oak Ave near the bakery', 'Maple & 7th, by the hydrant',
+    '2nd St across from the park', 'Pine St mid-block',
+  ];
+
+  window.SpotSwapDemo = {
+    graceMinutes,
+    setGraceMinutes(minutes) {
+      const n = Math.min(60, Math.max(1, Math.round(Number(minutes)) || 15));
+      localStorage.setItem(GRACE_KEY, String(n));
+      return n;
+    },
+    // Adds an announcement from a made-up neighbor with a random catalog
+    // vehicle, in the signed-in user's neighborhood.
+    addNeighbor() {
+      const db = load();
+      const me = db.users[db.sessions[sessionStorage.getItem('spotswap.token')]];
+      if (!me || !profileComplete(me)) return null;
+      const model = pick(V.listVehicles());
+      const bot = {
+        id: `bot-${uid()}`, bot: true, name: pick(NAMES), neighborhood: me.neighborhood,
+        vehicle: V.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
+      };
+      const warming = Math.random() < 0.6;
+      const spot = buildSpot(bot, {
+        mode: warming ? 'warming' : 'scheduled',
+        leavingAt: Date.now() + (5 + Math.floor(Math.random() * 25)) * 60000,
+        locationText: pick(LOCATIONS),
+      });
+      db.spots.push(spot);
+      save(db);
+      notify();
+      return { name: bot.name, car: bot.vehicle.label, fit: V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit };
+    },
+    reset() {
+      localStorage.removeItem(DB_KEY);
+      localStorage.removeItem(GRACE_KEY);
+      sessionStorage.clear();
+    },
+  };
+})();
+
+</script>
 <script>
 'use strict';
-// ---------------------------------------------------------------------------
-// SpotSwap — single-file demo. The "server" is faked with localStorage; live
-// cross-tab updates ride on BroadcastChannel (with a storage-event fallback).
-// This mirrors the real app's server/store.js + public/app.js, minus the
-// network. Swap this shim for real fetch() calls to run it for real.
-// ---------------------------------------------------------------------------
 
-const $ = (s) => document.querySelector(s);
-const SESSION_KEY = 'spotswap.session';
-const SPOTS_KEY   = 'spotswap.spots';   // shared "server" state
-const GRACE_KEY   = 'spotswap.grace';
-const uid = () => Math.random().toString(36).slice(2, 11);
+// The session token is the only thing kept on the device. The standalone demo
+// swaps in sessionStorage so that each browser tab can be a different person.
+const sessionStore = window.SPOTSWAP_SESSION_STORAGE || window.localStorage;
+const TOKEN_KEY = 'spotswap.token';
+const HIDE_KEY = 'spotswap.hideTooSmall';
+// The live stream delivers changes instantly; polling is a fallback and keeps
+// the countdowns fresh.
+const POLL_MS = 30 * 1000;
+const FT_PER_M = 3.28084;
 
-// Session lives in sessionStorage so each browser TAB is its own neighbor,
-// while the shared spot list (the fake "server") lives in localStorage and is
-// visible to every tab. Open this file in a second tab to be a second person.
-let user = loadSession();
-let graceMinutes = Number(localStorage.getItem(GRACE_KEY)) || 15;
-let tick = null;
+const $ = (sel) => document.querySelector(sel);
 
-const channel = ('BroadcastChannel' in self) ? new BroadcastChannel('spotswap') : null;
-if (channel) channel.onmessage = () => refresh();
-addEventListener('storage', (e) => { if (e.key === SPOTS_KEY) refresh(); });
-function broadcast() { channel && channel.postMessage('change'); }
+let token = sessionStore.getItem(TOKEN_KEY);
+let me = null;
+let config = { gracePeriodMinutes: 15, spotMarginM: 0.4, sizeClasses: [] };
+let catalog = [];
+let pendingEmail = '';
+let pollTimer = null;
+let stream = null;
+let streamRetry = null;
+let lookupTimer = null;
 
-function load(key) { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } }
-function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
-function loadSession() { try { return JSON.parse(sessionStorage.getItem(SESSION_KEY)); } catch { return null; } }
-function saveSession(val) { sessionStorage.setItem(SESSION_KEY, JSON.stringify(val)); }
+// ---------- helpers ----------
 
-// ---- the fake "server" -----------------------------------------------------
-function allSpots() {
-  const now = Date.now();
-  let spots = load(SPOTS_KEY) || [];
-  const kept = spots.filter((s) => s.expiresAt > now);   // TTL sweep on read
-  if (kept.length !== spots.length) save(SPOTS_KEY, kept);
-  return kept;
-}
-function writeSpots(spots) { save(SPOTS_KEY, spots); broadcast(); }
-
-function announce({ mode, leavingAt, locationText }, owner) {
-  const spots = allSpots().filter((s) => s.userId !== owner.id); // one active per user
-  const now = Date.now();
-  let leaving, expires;
-  if (mode === 'warming') {
-    leaving = now + graceMinutes * 60000;
-    expires = leaving;
-  } else {
-    leaving = leavingAt;
-    expires = leaving + graceMinutes * 60000;
+async function api(path, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(path, { ...options, headers });
+  const body = await res.json().catch(() => ({}));
+  if (res.status === 401 && token && !path.startsWith('/api/auth/')) {
+    signOutLocal();
+    throw new Error('Your session ended — please sign in again.');
   }
-  spots.push({
-    id: uid(), userId: owner.id, neighborhood: owner.neighborhood,
-    car: owner.car, ownerName: owner.name, locationText: locationText || '',
-    mode, leavingAt: leaving, expiresAt: expires,
-    status: 'open', claimedBy: null, claimerName: null, bot: !!owner.bot,
-  });
-  writeSpots(spots);
+  if (!res.ok) {
+    throw Object.assign(new Error(body.error || `request failed (${res.status})`), { code: body.code });
+  }
+  return body;
 }
 
-function mutateSpot(id, fn) {
-  const spots = allSpots();
-  const spot = spots.find((s) => s.id === id);
-  if (!spot) return;
-  const drop = fn(spot);
-  writeSpots(drop ? spots.filter((s) => s.id !== id) : spots);
+function toast(message) {
+  document.getElementById('toast')?.remove();
+  const el = document.createElement('div');
+  el.id = 'toast';
+  el.textContent = message;
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
 }
 
-// ---- rendering -------------------------------------------------------------
-function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
-function fmtTime(ts) { return new Date(ts).toLocaleTimeString([], { hour:'numeric', minute:'2-digit' }); }
-function fmtCountdown(ts) { const m = Math.max(0, Math.round((ts - Date.now())/60000)); return m <= 1 ? 'about a minute' : `~${m} min`; }
-function toast(msg) { $('#toast')?.remove(); const el = document.createElement('div'); el.id='toast'; el.textContent=msg; document.body.appendChild(el); setTimeout(()=>el.remove(), 3200); }
+function escapeHtml(s) {
+  const div = document.createElement('div');
+  div.textContent = s ?? '';
+  return div.innerHTML;
+}
 
-function btn(label, cls, fn) { const b=document.createElement('button'); b.textContent=label; if(cls)b.className=cls; b.onclick=fn; return b; }
+function capitalize(s) {
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+function ft(meters) {
+  return `${(meters * FT_PER_M).toFixed(1)} ft`;
+}
+
+function classLabel(id) {
+  return config.sizeClasses.find((c) => c.id === id)?.label || id;
+}
+
+function fmtTime(ts) {
+  return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function fmtCountdown(ts) {
+  const mins = Math.max(0, Math.round((ts - Date.now()) / 60000));
+  return mins <= 1 ? 'about a minute' : `~${mins} min`;
+}
+
+function show(view) {
+  for (const name of ['auth', 'profile', 'app']) {
+    $(`#view-${name}`).hidden = name !== view;
+  }
+  $('#me-label').hidden = view !== 'app';
+}
+
+function stopLive() {
+  clearInterval(pollTimer);
+  clearTimeout(streamRetry);
+  stream?.close();
+  stream = null;
+}
+
+function signOutLocal() {
+  sessionStore.removeItem(TOKEN_KEY);
+  token = null;
+  me = null;
+  pendingEmail = '';
+  stopLive();
+  $('#email-form').reset(); // don't leave the address behind on a shared device
+  showEmailStep();
+  show('auth');
+}
+
+function route() {
+  if (!me) {
+    showEmailStep();
+    show('auth');
+  } else if (!me.profileComplete) {
+    openProfile(false);
+  } else {
+    enterApp();
+  }
+}
+
+// ---------- sign in ----------
+
+function showEmailStep() {
+  $('#email-form').hidden = false;
+  $('#code-form').hidden = true;
+  $('#code-form').reset();
+  $('#dev-code').hidden = true;
+}
+
+$('#email-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const email = new FormData(e.target).get('email').trim();
+  try {
+    const { devCode } = await api('/api/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
+    pendingEmail = email;
+    $('#code-email').textContent = email;
+    $('#email-form').hidden = true;
+    $('#code-form').hidden = false;
+    const codeInput = $('#code-form').elements.code;
+    if (devCode) {
+      // Only sent by a server running in dev mode (or by the standalone demo).
+      $('#dev-code').textContent = `Email delivery is off in this demo, so here is your code: ${devCode}`;
+      $('#dev-code').hidden = false;
+      codeInput.value = devCode;
+    }
+    codeInput.focus();
+  } catch (err) {
+    toast(capitalize(err.message));
+  }
+});
+
+$('#code-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const code = new FormData(e.target).get('code').trim();
+  try {
+    const result = await api('/api/auth/verify', {
+      method: 'POST',
+      body: JSON.stringify({ email: pendingEmail, code }),
+    });
+    token = result.token;
+    sessionStore.setItem(TOKEN_KEY, token);
+    me = result.user;
+    route();
+  } catch (err) {
+    toast(capitalize(err.message));
+  }
+});
+
+$('#btn-change-email').addEventListener('click', showEmailStep);
+
+// ---------- profile & vehicle ----------
+
+function renderCatalogLists() {
+  const makes = [...new Set(catalog.map((v) => v.make))].sort();
+  $('#make-list').replaceChildren(...makes.map((make) => new Option(make)));
+
+  $('#size-options').replaceChildren(...config.sizeClasses.map((cls) => {
+    const label = document.createElement('label');
+    label.className = 'check';
+    const range = cls.maxLengthM ? `up to ${ft(cls.maxLengthM)}` : 'longer than that';
+    label.innerHTML =
+      `<input type="radio" name="sizeClass" value="${cls.id}">` +
+      `<span><strong>${escapeHtml(cls.label)}</strong> — ${range}<br>` +
+      `<span class="muted small">${escapeHtml(cls.examples)}</span></span>`;
+    return label;
+  }));
+}
+
+function renderModelList() {
+  const make = $('#profile-form').elements.make.value.trim().toLowerCase();
+  const models = catalog.filter((v) => v.make.toLowerCase() === make).map((v) => v.model);
+  $('#model-list').replaceChildren(...models.map((model) => new Option(model)));
+}
+
+// Tells the user, as they type, whether we know their car's size.
+async function checkVehicle() {
+  const form = $('#profile-form').elements;
+  const make = form.make.value.trim();
+  const model = form.model.value.trim();
+  const note = $('#vehicle-match');
+  const picker = $('#size-picker');
+  if (!make || !model) {
+    note.hidden = true;
+    picker.hidden = true;
+    return;
+  }
+  try {
+    const query = new URLSearchParams({ make, model });
+    const { match } = await api(`/api/vehicles/lookup?${query}`);
+    // Ignore the answer if the fields changed while we were asking.
+    if (form.make.value.trim() !== make || form.model.value.trim() !== model) return;
+    note.hidden = false;
+    if (match) {
+      note.textContent = `✓ ${match.make} ${match.model} · ${ft(match.lengthM)} long · ${classLabel(match.sizeClass)}`;
+      note.className = 'note ok';
+      picker.hidden = true;
+    } else {
+      note.textContent = "We don't have that vehicle's dimensions yet.";
+      note.className = 'note warn';
+      picker.hidden = false;
+    }
+  } catch {
+    /* the server validates on save anyway */
+  }
+}
+
+function scheduleVehicleCheck() {
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(checkVehicle, 250);
+}
+
+function openProfile(editing) {
+  const form = $('#profile-form');
+  form.reset();
+  $('#profile-title').textContent = editing ? 'Edit profile & vehicle' : 'Set up your profile';
+  $('#btn-profile-cancel').hidden = !editing;
+  $('#profile-edit-note').hidden = !editing;
+  if (me) {
+    form.elements.name.value = me.name || '';
+    form.elements.neighborhood.value = me.neighborhood || '';
+    if (me.vehicle) {
+      form.elements.make.value = me.vehicle.make;
+      form.elements.model.value = me.vehicle.model;
+      form.elements.color.value = me.vehicle.color || '';
+      if (me.vehicle.source === 'class') {
+        const radio = form.querySelector(`input[name=sizeClass][value="${me.vehicle.sizeClass}"]`);
+        if (radio) radio.checked = true;
+      }
+    }
+  }
+  renderModelList();
+  stopLive();
+  show('profile');
+  checkVehicle();
+}
+
+$('#profile-form').elements.make.addEventListener('input', () => {
+  renderModelList();
+  scheduleVehicleCheck();
+});
+$('#profile-form').elements.model.addEventListener('input', scheduleVehicleCheck);
+
+$('#profile-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  try {
+    const { user } = await api('/api/me', {
+      method: 'PUT',
+      body: JSON.stringify({
+        name: data.name,
+        neighborhood: data.neighborhood,
+        vehicle: { make: data.make, model: data.model, color: data.color, sizeClass: data.sizeClass || '' },
+      }),
+    });
+    me = user;
+    route();
+  } catch (err) {
+    if (err.code === 'UNKNOWN_VEHICLE') {
+      $('#size-picker').hidden = false;
+      $('#size-picker').scrollIntoView({ block: 'center' });
+    }
+    toast(capitalize(err.message));
+  }
+});
+
+$('#btn-profile-cancel').addEventListener('click', route);
+
+// ---------- spots ----------
+
+function fitBadge(spot) {
+  if (spot.isMine || !spot.fit) return '';
+  const longer = ft(Math.abs(spot.extraM));
+  if (spot.fit === 'fits') return '<span class="fit fits">✓ Your car fits</span>';
+  if (spot.fit === 'tight') return `<span class="fit tight">Tight — your car is ${longer} longer</span>`;
+  return `<span class="fit toobig">Too small — your car is ${longer} longer</span>`;
+}
+
+function button(label, cls, onClick) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  if (cls) b.className = cls;
+  b.addEventListener('click', onClick);
+  return b;
+}
 
 function spotCard(spot) {
-  const mine = spot.userId === user.id;
-  const claimedByMe = spot.claimedBy === user.id;
   const card = document.createElement('div');
-  card.className = 'card' + (spot.mode==='warming'?' warming':'') + (mine?' mine':'');
-  const when = spot.mode==='warming'
+  card.className =
+    'card' +
+    (spot.mode === 'warming' ? ' warming' : '') +
+    (spot.isMine ? ' mine' : '') +
+    (spot.fit === 'too-big' ? ' dim' : '');
+
+  const when = spot.mode === 'warming'
     ? `🔥 Warming up — leaving in ${fmtCountdown(spot.leavingAt)}`
     : `🕐 Leaving at ${fmtTime(spot.leavingAt)}`;
-  card.innerHTML =
-    `<div class="car">${esc(spot.car)}` +
-      `${spot.status==='claimed'?'<span class="badge claimed">claimed</span>':''}` +
-      `${mine?'<span class="badge mine">your spot</span>':''}` +
-    `</div>` +
-    `<div class="when">${when}</div>` +
-    (spot.locationText?`<div class="loc">📍 ${esc(spot.locationText)}</div>`:'') +
-    (spot.claimerName?`<div class="loc">🚗 ${esc(spot.claimerName)} is heading there</div>`:'') +
-    `<div class="card-actions"></div>`;
+  const size = `${classLabel(spot.sizeClass)} spot · fits cars up to about ${ft(spot.vehicleLengthM)}`;
+
+  card.innerHTML = `
+    <div class="car">${escapeHtml(spot.car)}
+      ${spot.status === 'claimed' ? '<span class="badge claimed">claimed</span>' : ''}
+      ${spot.isMine ? '<span class="badge">your spot</span>' : ''}
+    </div>
+    <div class="size">${escapeHtml(size)}</div>
+    ${fitBadge(spot)}
+    <div class="when">${when}</div>
+    ${spot.locationText ? `<div class="loc">📍 ${escapeHtml(spot.locationText)}</div>` : ''}
+    ${spot.claimerName ? `<div class="loc">🚗 ${escapeHtml(spot.claimerName)} is heading there</div>` : ''}
+    <div class="card-actions"></div>
+  `;
+
   const actions = card.querySelector('.card-actions');
-  if (mine) {
+  if (spot.isMine) {
     actions.append(
-      btn("✅ I've left — handoff done", 'primary', () => { mutateSpot(spot.id, ()=>true); refresh(); }),
-      btn('Cancel', '', () => { mutateSpot(spot.id, ()=>true); refresh(); }),
+      button("✅ I've left — handoff done", 'primary', () => act(`/api/spots/${spot.id}/complete`)),
+      button('Cancel', '', () => act(`/api/spots/${spot.id}/cancel`))
     );
-  } else if (!spot.claimerName) {
-    actions.append(btn("🚗 I'm heading there", 'primary', () => claim(spot.id)));
-  } else if (claimedByMe) {
+  } else if (spot.claimedByMe) {
     actions.append(document.createTextNode('You claimed this spot — good luck!'));
+  } else if (!spot.claimerName && spot.fit !== 'too-big') {
+    actions.append(button("🚗 I'm heading there", 'primary', () => act(`/api/spots/${spot.id}/claim`)));
   }
   if (!actions.hasChildNodes()) actions.remove();
   return card;
 }
 
-function claim(id) {
-  mutateSpot(id, (spot) => {
-    if (spot.userId === user.id) { toast("You can't claim your own spot"); return false; }
-    if (spot.claimedBy && spot.claimedBy !== user.id) { toast('Spot already claimed'); return false; }
-    spot.claimedBy = user.id; spot.claimerName = user.name; spot.status = 'claimed';
-    // A demo neighbor "pulls out" a few seconds after being claimed, closing the loop.
-    if (spot.bot) setTimeout(() => { mutateSpot(id, ()=>true); refresh(); toast('The demo neighbor pulled out — spot is yours! 🎉'); }, 6000);
-    return false;
-  });
-  refresh();
-}
-
-function refresh() {
-  if (!user) return;
-  const spots = allSpots().filter((s) => s.neighborhood === user.neighborhood)
-    .sort((a,b) => a.leavingAt - b.leavingAt);
-  const mine = spots.find((s) => s.userId === user.id);
-  const others = spots.filter((s) => s.userId !== user.id);
-
-  const myCard = $('#my-spot-card');
-  myCard.hidden = !mine; myCard.replaceChildren();
-  if (mine) myCard.appendChild(spotCard(mine));
-  $('#announce-panel').hidden = !!mine;
-
-  const list = $('#spot-list'); list.replaceChildren();
-  if (!others.length) {
-    const p = document.createElement('p'); p.className='muted';
-    p.textContent = 'No spots opening right now. Announcements from neighbors appear here live.';
-    list.appendChild(p);
-  } else others.forEach((s) => list.appendChild(spotCard(s)));
-}
-
-// ---- demo neighbor generator ----------------------------------------------
-const DEMO_CARS = ['Silver Toyota Corolla','Red Subaru Outback','White Ford F-150','Green VW Golf','Black Tesla Model 3','Grey Mazda CX-5','Blue Jeep Wrangler'];
-const DEMO_NAMES = ['CornerSpotCarlos','MinivanMaya','HatchbackHank','WagonWendy','PickupPat','CoupeCarol'];
-const DEMO_LOCS = ['Elm St between 3rd & 4th','Oak Ave near the bakery','Maple & 7th, by the hydrant','2nd St across from the park','Pine St mid-block'];
-const pick = (a) => a[Math.floor(Math.random()*a.length)];
-
-function addDemoNeighbor() {
-  const warming = Math.random() < 0.6;
-  const bot = { id: 'bot-'+uid(), name: pick(DEMO_NAMES), car: pick(DEMO_CARS), neighborhood: user.neighborhood, bot: true };
-  if (warming) {
-    announce({ mode:'warming', locationText: pick(DEMO_LOCS) }, bot);
-  } else {
-    announce({ mode:'scheduled', leavingAt: Date.now() + (5 + Math.floor(Math.random()*20))*60000, locationText: pick(DEMO_LOCS) }, bot);
+async function act(path) {
+  try {
+    await api(path, { method: 'POST' });
+    await refresh();
+  } catch (err) {
+    toast(capitalize(err.message));
   }
-  refresh();
-  toast(`${bot.name} announced a spot near you`);
 }
 
-// ---- view wiring -----------------------------------------------------------
-function show(v) {
-  $('#view-register').hidden = v !== 'register';
-  $('#view-app').hidden = v !== 'app';
-  $('#hood-label').hidden = v !== 'app';
+async function refresh() {
+  if (!me) return;
+  try {
+    const { spots } = await api('/api/spots');
+    const mine = spots.find((s) => s.isMine);
+    const others = spots.filter((s) => !s.isMine);
+
+    const myCard = $('#my-spot-card');
+    myCard.hidden = !mine;
+    myCard.replaceChildren();
+    if (mine) myCard.appendChild(spotCard(mine));
+    $('#announce-panel').hidden = !!mine;
+
+    const hideTooSmall = $('#hide-too-small').checked;
+    const visible = others.filter((s) => !(hideTooSmall && s.fit === 'too-big'));
+    const hiddenCount = others.length - visible.length;
+
+    const list = $('#spot-list');
+    list.replaceChildren();
+    if (!visible.length) {
+      const p = document.createElement('p');
+      p.className = 'muted';
+      p.textContent = hiddenCount
+        ? 'No spots that fit your car right now.'
+        : 'No spots opening right now. Announcements appear here live.';
+      list.appendChild(p);
+    } else {
+      visible.forEach((s) => list.appendChild(spotCard(s)));
+    }
+
+    const hiddenNote = $('#hidden-note');
+    hiddenNote.hidden = !hiddenCount;
+    hiddenNote.textContent =
+      `${hiddenCount} spot${hiddenCount === 1 ? '' : 's'} hidden — too small for your ${me.vehicle.make} ${me.vehicle.model}.`;
+  } catch (err) {
+    if (me) toast(capitalize(err.message));
+  }
 }
 
-function enterApp() {
-  show('app');
-  $('#hood-label').textContent = `${user.name} · ${user.car} · #${user.neighborhood}`;
-  $('#grace-input').value = graceMinutes;
-  updateGraceNote();
-  refresh();
-  clearInterval(tick);
-  tick = setInterval(refresh, 1000); // live countdowns + TTL sweep
+// Live updates: a single-use ticket opens the stream, so the session token
+// never appears in a URL. On any error we fetch a new ticket and reconnect.
+async function connectStream() {
+  clearTimeout(streamRetry);
+  stream?.close();
+  stream = null;
+  if (!('EventSource' in window) || !me) return;
+  const retry = () => {
+    stream?.close();
+    stream = null;
+    if (me) streamRetry = setTimeout(connectStream, 5000);
+  };
+  try {
+    const { ticket } = await api('/api/stream-ticket', { method: 'POST' });
+    stream = new EventSource(`/api/stream?ticket=${encodeURIComponent(ticket)}`);
+    stream.addEventListener('update', refresh);
+    stream.onerror = retry;
+  } catch {
+    retry();
+  }
 }
 
-function updateGraceNote() {
-  $('#btn-warming').textContent = `🔥 Warming up now (${graceMinutes} min)`;
-  $('#grace-note').textContent = `“Warming up” gives you a ${graceMinutes}-minute window; announcements auto-delete when they expire. Change it above to experiment.`;
-}
-
-$('#register-form').addEventListener('submit', (e) => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(e.target));
-  if (!d.name.trim() || !d.car.trim() || !d.neighborhood.trim()) return;
-  user = { id: uid(), name: d.name.trim(), car: d.car.trim(),
-           neighborhood: d.neighborhood.toLowerCase().trim().replace(/\s+/g,'-') };
-  saveSession(user);
-  enterApp();
+$('#btn-warming').addEventListener('click', () => {
+  $('#warming-form').hidden = false;
+  $('#schedule-form').hidden = true;
 });
 
-$('#btn-warming').addEventListener('click', () => { $('#warming-form').hidden=false; $('#schedule-form').hidden=true; });
-$('#btn-schedule').addEventListener('click', () => { $('#schedule-form').hidden=false; $('#warming-form').hidden=true; });
+$('#btn-schedule').addEventListener('click', () => {
+  $('#schedule-form').hidden = false;
+  $('#warming-form').hidden = true;
+});
 
-$('#warming-form').addEventListener('submit', (e) => {
+$('#warming-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const { locationText } = Object.fromEntries(new FormData(e.target));
-  announce({ mode:'warming', locationText }, user);
-  e.target.reset(); e.target.hidden = true; refresh();
+  try {
+    await api('/api/spots', { method: 'POST', body: JSON.stringify({ mode: 'warming', locationText }) });
+    e.target.reset();
+    e.target.hidden = true;
+    await refresh();
+  } catch (err) {
+    toast(capitalize(err.message));
+  }
 });
 
-$('#schedule-form').addEventListener('submit', (e) => {
+$('#schedule-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const { time, locationText } = Object.fromEntries(new FormData(e.target));
-  const [h,m] = time.split(':').map(Number);
-  const leaving = new Date(); leaving.setHours(h,m,0,0);
-  if (leaving.getTime() <= Date.now()) leaving.setDate(leaving.getDate()+1);
-  announce({ mode:'scheduled', leavingAt: leaving.getTime(), locationText }, user);
-  e.target.reset(); e.target.hidden = true; refresh();
+  const [h, m] = time.split(':').map(Number);
+  const leaving = new Date();
+  leaving.setHours(h, m, 0, 0);
+  if (leaving.getTime() <= Date.now()) leaving.setDate(leaving.getDate() + 1);
+  try {
+    await api('/api/spots', {
+      method: 'POST',
+      body: JSON.stringify({ mode: 'scheduled', leavingAt: leaving.getTime(), locationText }),
+    });
+    e.target.reset();
+    e.target.hidden = true;
+    await refresh();
+  } catch (err) {
+    toast(capitalize(err.message));
+  }
 });
 
-$('#btn-demo').addEventListener('click', addDemoNeighbor);
-
-$('#grace-input').addEventListener('change', (e) => {
-  graceMinutes = Math.min(60, Math.max(1, Number(e.target.value) || 15));
-  e.target.value = graceMinutes;
-  localStorage.setItem(GRACE_KEY, graceMinutes);
-  updateGraceNote();
+$('#hide-too-small').addEventListener('change', (e) => {
+  localStorage.setItem(HIDE_KEY, e.target.checked ? '1' : '0');
+  refresh();
 });
 
-$('#btn-logout').addEventListener('click', () => {
-  sessionStorage.removeItem(SESSION_KEY); user = null; clearInterval(tick); show('register');
+// ---------- account ----------
+
+$('#btn-edit-profile').addEventListener('click', () => openProfile(true));
+
+$('#btn-logout').addEventListener('click', async () => {
+  try {
+    await api('/api/auth/logout', { method: 'POST' });
+  } catch {
+    /* signing out locally is what matters */
+  }
+  signOutLocal();
 });
 
-user ? enterApp() : show('register');
+$('#btn-delete').addEventListener('click', async () => {
+  if (!confirm('Delete your account? This removes your profile, vehicle and any spot you have announced. It cannot be undone.')) {
+    return;
+  }
+  try {
+    await api('/api/me', { method: 'DELETE' });
+    signOutLocal();
+    toast('Your account has been deleted.');
+  } catch (err) {
+    toast(capitalize(err.message));
+  }
+});
+
+// ---------- startup ----------
+
+async function enterApp() {
+  show('app');
+  const v = me.vehicle;
+  $('#me-label').textContent =
+    `${me.name} · ${v.label} (${classLabel(v.sizeClass)}, ${ft(v.lengthM)}) · #${me.neighborhood}`;
+  $('#grace-note').textContent =
+    `"Warming up" gives you a ${config.gracePeriodMinutes}-minute window; announcements delete themselves when they expire.`;
+  $('#btn-warming').textContent = `🔥 Warming up now (${config.gracePeriodMinutes} min)`;
+  $('#hide-too-small').checked = localStorage.getItem(HIDE_KEY) !== '0';
+  await refresh();
+  connectStream();
+  clearInterval(pollTimer);
+  pollTimer = setInterval(refresh, POLL_MS);
+}
+
+async function boot() {
+  try {
+    config = await api('/api/config');
+    catalog = (await api('/api/vehicles')).vehicles;
+  } catch {
+    /* defaults stand; the profile form still works without suggestions */
+  }
+  renderCatalogLists();
+  if (token) {
+    try {
+      me = (await api('/api/me')).user;
+    } catch {
+      me = null;
+    }
+  }
+  route();
+}
+
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+
+boot();
+
+</script>
+<script>
+// Extra controls that exist only in the standalone demo: an explanation
+// banner, a "demo neighbor" generator, and a grace-period dial.
+(function () {
+  'use strict';
+
+  const demo = window.SpotSwapDemo;
+
+  const banner = document.createElement('div');
+  banner.className = 'note';
+  banner.innerHTML =
+    '<strong>Standalone demo.</strong> Nothing leaves this browser: the "server" and its accounts ' +
+    'live in this browser\'s storage, and sign-in codes appear on screen instead of being emailed. ' +
+    '<strong>Open this file in a second tab</strong> and sign in with a different email to be another neighbor.';
+  document.querySelector('header').after(banner);
+
+  const panel = document.createElement('div');
+  panel.innerHTML =
+    '<button id="btn-demo" class="big">🧑‍🤝‍🧑 Add a demo neighbor\'s spot</button>' +
+    '<p class="small muted" style="margin:.75rem 0 0">Demo setting — "warming up" window: ' +
+    '<input id="demo-grace" type="number" min="1" max="60" ' +
+    'style="display:inline-block;width:4.5rem;margin:0 .25rem;padding:.3rem .5rem"> minutes</p>';
+  document.querySelector('#grace-note').before(panel);
+
+  const FIT_TEXT = {
+    fits: 'it fits your car',
+    tight: "it's a tight fit for your car",
+    'too-big': "it's too small for your car",
+  };
+
+  panel.querySelector('#btn-demo').addEventListener('click', () => {
+    const added = demo.addNeighbor();
+    if (added) window.toast(`${added.name} is leaving in a ${added.car} — ${FIT_TEXT[added.fit]}.`);
+  });
+
+  const grace = panel.querySelector('#demo-grace');
+  grace.value = demo.graceMinutes();
+  grace.addEventListener('change', () => {
+    demo.setGraceMinutes(grace.value);
+    location.reload();
+  });
+
+  const reset = document.createElement('button');
+  reset.className = 'link';
+  reset.textContent = 'Reset demo data';
+  reset.addEventListener('click', () => {
+    if (confirm('Erase every demo account and spot stored in this browser?')) {
+      demo.reset();
+      location.reload();
+    }
+  });
+  document.querySelector('.account-links').append(reset);
+})();
+
 </script>
 </body>
 </html>

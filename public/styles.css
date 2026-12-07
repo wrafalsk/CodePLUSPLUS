@@ -8,6 +8,7 @@
   --accent: #d97706;
   --border: #e5e7eb;
   --danger: #b91c1c;
+  --ok: #047857;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -19,6 +20,8 @@
     --primary: #3b82f6;
     --border: #2b2f3d;
     --danger: #f87171;
+    --ok: #34d399;
+    --accent: #f59e0b;
   }
 }
 
@@ -84,10 +87,77 @@ button.link {
   border: none;
   color: var(--muted);
   text-decoration: underline;
-  font-size: 0.8rem;
-  margin-top: 2rem;
-  padding: 0.25rem 0;
+  font-size: 0.85rem;
+  padding: 0.5rem 0;
 }
+button.link.danger { color: var(--danger); }
+
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+fieldset {
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.25rem 1rem 1rem;
+  margin: 1rem 0;
+}
+legend { font-weight: 700; padding: 0 0.4rem; }
+
+.note {
+  font-size: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin: 0.75rem 0;
+}
+.note.ok { border-color: var(--ok); color: var(--ok); }
+.note.warn { border-color: var(--accent); }
+
+label.check {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin: 0.5rem 0;
+  font-size: 0.9rem;
+  font-weight: 400;
+  cursor: pointer;
+}
+label.check input {
+  display: inline-block;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0.15rem 0 0;
+  flex: none;
+  accent-color: var(--primary);
+}
+.size-options label.check {
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  padding: 0.6rem 0.75rem;
+  background: var(--card);
+}
+
+.spot-list .size, .card .size { color: var(--muted); font-size: 0.85rem; }
+.fit {
+  display: inline-block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 0.15rem 0.5rem;
+  border-radius: 0.4rem;
+  margin: 0.3rem 0;
+  border: 1px solid currentColor;
+}
+.fit.fits { color: var(--ok); }
+.fit.tight { color: var(--accent); }
+.fit.toobig { color: var(--danger); }
+.card.dim { opacity: 0.6; }
 button.danger-link {
   background: none; border: none;
   color: var(--danger);
