@@ -18,13 +18,16 @@ function fail(status, message, code) {
 // browser fetches it straight from the provider, so the provider sees which
 // areas are looked at and from which IP address; it is told nothing else.
 //
-// The default is OpenStreetMap's own tile server: fine for trying the app out,
-// not meant for an app with real traffic. Before that, set styleUrl to a
-// provider that is. OpenFreeMap needs no key:
-//   https://tiles.openfreemap.org/styles/liberty
-// If a style can't be loaded, the app falls back to the tiles.
+// Both defaults draw OpenStreetMap's map data, from two different hosts:
+//
+// - styleUrl, tried first, is OpenFreeMap's vector map. It needs no key and no
+//   account, and it answers any page — including one opened from a file.
+// - tileUrl, the fallback, is image tiles from OpenStreetMap's own server. That
+//   server only answers pages that say which website they are on, so the app
+//   uses it from a web address and never from a file (see public/spotmap.js).
+//   It is also not meant for an app with real traffic.
 const DEFAULT_MAP = {
-  styleUrl: '', // a MapLibre vector style; tried first when set
+  styleUrl: 'https://tiles.openfreemap.org/styles/liberty', // a MapLibre vector style
   tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   tileAttribution:
     '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',

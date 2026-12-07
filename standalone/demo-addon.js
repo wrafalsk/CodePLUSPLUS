@@ -21,8 +21,8 @@
   $('header').after(box('note',
     '<strong>Standalone demo.</strong> The "server", its accounts and the neighbors are all made up and ' +
     'live in this browser\'s storage; sign-in codes appear on screen instead of being emailed. The one ' +
-    'thing fetched from the internet is the map\'s imagery, from OpenStreetMap, which sees the area you ' +
-    'look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
+    'thing fetched from the internet is the map itself — OpenStreetMap\'s map, served by OpenFreeMap, ' +
+    'which sees the area you look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
     'different email to be a second real person.'));
 
   // ---------- a sample place, instead of your real location ----------

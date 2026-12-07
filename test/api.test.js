@@ -161,11 +161,12 @@ test('reference data is public: vehicles, where the map comes from, and config',
   assert.strictEqual(config.horizonBlocks, 40);
   assert.ok(config.etaMetersPerMinute > 0);
 
-  // By default: OpenStreetMap tiles with their attribution, no vector style,
-  // and a map that opens on the whole world rather than assuming a city.
+  // By default: a vector map that needs no key, OpenStreetMap's image tiles
+  // (with their attribution) to fall back on, and a map that opens on the
+  // whole world rather than assuming a city.
+  assert.strictEqual(config.map.styleUrl, 'https://tiles.openfreemap.org/styles/liberty');
   assert.match(config.map.tileUrl, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/);
   assert.match(config.map.tileAttribution, /OpenStreetMap/);
-  assert.strictEqual(config.map.styleUrl, '');
   assert.ok(config.map.start.zoom < 3);
 });
 

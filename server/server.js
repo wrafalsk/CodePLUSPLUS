@@ -23,9 +23,15 @@ function mapStart(value) {
   return [lat, lng, zoom].every(Number.isFinite) ? { lat, lng, zoom } : null;
 }
 
+// A source of imagery is a URL, or "off" to do without that source.
+function mapSource(value, fallback) {
+  if (!value) return fallback;
+  return /^(off|none)$/i.test(value.trim()) ? '' : value.trim();
+}
+
 const MAP = {
-  styleUrl: process.env.MAP_STYLE_URL || DEFAULT_MAP.styleUrl,
-  tileUrl: process.env.MAP_TILE_URL || DEFAULT_MAP.tileUrl,
+  styleUrl: mapSource(process.env.MAP_STYLE_URL, DEFAULT_MAP.styleUrl),
+  tileUrl: mapSource(process.env.MAP_TILE_URL, DEFAULT_MAP.tileUrl),
   tileAttribution: process.env.MAP_ATTRIBUTION || DEFAULT_MAP.tileAttribution,
   tileMaxZoom: Number(process.env.MAP_TILE_MAX_ZOOM) || DEFAULT_MAP.tileMaxZoom,
   start: mapStart(process.env.MAP_START) || DEFAULT_MAP.start,

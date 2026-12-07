@@ -141,8 +141,10 @@ estimate simply counts down on the server's clock.
 
 The map is drawn in the browser by a library that ships with the app
 (`public/vendor/maplibre-gl/`), so no third party is contacted to load code.
-The **pictures** of the map are different: the browser fetches them directly
-from whoever serves them — OpenStreetMap's tile server by default.
+The **map itself** is different: the browser fetches it directly from
+whoever serves it. By default that is OpenFreeMap, which serves
+OpenStreetMap's map data; if it can't be reached, a page on a web address
+falls back to OpenStreetMap's own tile server.
 
 - **That provider sees** which areas of the map are looked at and at what
   zoom, the device's IP address, its browser's usual request details, and
@@ -237,11 +239,11 @@ Before that, it needs:
    server refuses sign-ins without one rather than logging codes.
 3. **HTTPS**, so tokens and codes are not readable in transit. Browsers also
    refuse to share location with a page that is not served over it.
-4. **A map provider chosen on purpose.** The default imagery comes from
-   OpenStreetMap's own tile server, which is for light use and comes with a
-   usage policy. Real traffic needs a provider with terms that fit, or tiles
-   you host — and whichever it is becomes a party that sees what your users
-   look at.
+4. **A map provider chosen on purpose.** The defaults are OpenFreeMap, a
+   free public service paid for by donations, and OpenStreetMap's own tile
+   server, which is for light use and comes with a usage policy. Real traffic
+   needs a provider with terms that fit, or a map you host — and whichever it
+   is becomes a party that sees what your users look at.
 5. **Rate limiting by IP address** on the sign-in endpoints. The per-email
    limits above stop guessing, but someone who knows a user's address could
    still use up that address's hourly code allowance to keep them from signing
@@ -265,7 +267,9 @@ generated, not real people; and sign-in codes are shown on screen because a
 file cannot send email. Nothing is hashed there, because there is nobody to
 protect the data from — it never leaves the browser it was typed into.
 
-The one thing it does fetch is the map's imagery, on the terms described
-above. If you would rather not use your own location in it, the *Demo: use a
-sample location* button stands you outside the Empire State Building instead,
-and *Reset demo data* erases everything the file has stored.
+The one thing it does fetch is the map, from OpenFreeMap, on the terms
+described above. Opened from a file, it never asks OpenStreetMap's own tile
+server, which refuses pages that have no web address. If you would rather not
+use your own location in it, the *Demo: use a sample location* button stands
+you outside the Empire State Building instead, and *Reset demo data* erases
+everything the file has stored.

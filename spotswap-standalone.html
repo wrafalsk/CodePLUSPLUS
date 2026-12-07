@@ -313,7 +313,7 @@ label.check input {
 .map-note {
   position: absolute;
   left: 0.5rem;
-  right: 0.5rem;
+  right: 3.25rem; /* clear of the zoom buttons */
   top: 0.5rem;
   z-index: 2;
   padding: 0.4rem 0.6rem;
@@ -323,6 +323,7 @@ label.check input {
   border: 1px solid var(--accent);
   font-size: 0.8rem;
 }
+.map-note button.link { padding: 0; font-size: inherit; color: var(--primary); }
 
 /* Your pin: where you want to park, or where a search is centered. */
 .map-pin { color: var(--primary); line-height: 0; cursor: grab; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
@@ -1993,13 +1994,16 @@ function fail(status, message, code) {
 // browser fetches it straight from the provider, so the provider sees which
 // areas are looked at and from which IP address; it is told nothing else.
 //
-// The default is OpenStreetMap's own tile server: fine for trying the app out,
-// not meant for an app with real traffic. Before that, set styleUrl to a
-// provider that is. OpenFreeMap needs no key:
-//   https://tiles.openfreemap.org/styles/liberty
-// If a style can't be loaded, the app falls back to the tiles.
+// Both defaults draw OpenStreetMap's map data, from two different hosts:
+//
+// - styleUrl, tried first, is OpenFreeMap's vector map. It needs no key and no
+//   account, and it answers any page — including one opened from a file.
+// - tileUrl, the fallback, is image tiles from OpenStreetMap's own server. That
+//   server only answers pages that say which website they are on, so the app
+//   uses it from a web address and never from a file (see public/spotmap.js).
+//   It is also not meant for an app with real traffic.
 const DEFAULT_MAP = {
-  styleUrl: '', // a MapLibre vector style; tried first when set
+  styleUrl: 'https://tiles.openfreemap.org/styles/liberty', // a MapLibre vector style
   tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   tileAttribution:
     '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
@@ -2603,11 +2607,11 @@ return { vehicles: require('./vehicles'), geo: require('./geo'), core: require('
 // wants shown — a pin, a walking radius, nearby spots, the spot you are
 // matched with — and this draws it.
 //
-// Where the imagery comes from is configuration (see server/server.js). A
-// vector style is tried first if one is configured; otherwise, or if it
-// cannot be loaded, plain image tiles are used; and if those cannot be loaded
-// either, the map still works as a blank surface. Every position is a real
-// coordinate whether or not there is a picture underneath it.
+// Where the imagery comes from is configuration (see server/api.js). A vector
+// style is tried first; if it cannot be loaded, plain image tiles are used —
+// but only on a page with a web address, see chooseStyle() — and failing that
+// the map still works as a blank surface. Every position is a real coordinate
+// whether or not there is a picture underneath it.
 
 const SpotMap = (() => {
   const VIEW_KEY = 'spotswap.mapView';
@@ -2620,6 +2624,7 @@ const SpotMap = (() => {
   let styleReady = null; // resolves once layers can be added
   let unavailable = false; // true if no map can be created in this browser
   let imagery = 'unknown'; // 'vector' | 'tiles' | 'none'
+  let imageryFailed = false; // imagery is configured, but none of it could be used
   let current = {}; // what the current screen last asked for
   let calls = 0;
   let rememberView = true; // off between signing out and the next screen that shows the map
@@ -2642,20 +2647,29 @@ const SpotMap = (() => {
     }
   }
 
-  async function chooseStyle() {
-    if (settings.styleUrl) {
-      try {
-        const res = await fetchWithTimeout(settings.styleUrl, 5000);
-        if (res.ok) {
-          const style = await res.json();
-          imagery = 'vector';
-          return style;
-        }
-      } catch {
-        /* fall back to image tiles */
-      }
+  // Image tile servers commonly answer only pages that say which website they
+  // are on — OpenStreetMap's does — and a page opened from a file on disk has
+  // no website to name. Asking anyway gets a picture saying "access blocked"
+  // in place of every piece of the map, so from such a page we don't ask.
+  const pageHasWebAddress = /^https?:$/.test(location.protocol);
+
+  async function styleLoads(url) {
+    try {
+      const res = await fetchWithTimeout(url, 8000);
+      if (!res.ok) return false;
+      const style = await res.json(); // a style, not an error page
+      return !!style && Array.isArray(style.layers);
+    } catch {
+      return false;
     }
-    if (settings.tileUrl) {
+  }
+
+  async function chooseStyle() {
+    if (settings.styleUrl && await styleLoads(settings.styleUrl)) {
+      imagery = 'vector';
+      return settings.styleUrl; // by address, so that anything relative inside it resolves
+    }
+    if (settings.tileUrl && pageHasWebAddress) {
       imagery = 'tiles';
       return {
         version: 8,
@@ -2672,6 +2686,7 @@ const SpotMap = (() => {
       };
     }
     imagery = 'none';
+    imageryFailed = !!(settings.styleUrl || settings.tileUrl);
     return {
       version: 8,
       sources: {},
@@ -2832,7 +2847,9 @@ const SpotMap = (() => {
     map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': byFit(cssColor('--primary')), 'line-width': 1.5 } });
   }
 
-  function say(message) {
+  const NO_IMAGES = "The map's pictures couldn't be loaded. Pins and distances still work.";
+
+  function say(message, offerRetry) {
     let note = host.querySelector('.map-note');
     if (!note) {
       note = document.createElement('div');
@@ -2840,6 +2857,18 @@ const SpotMap = (() => {
       host.append(note);
     }
     note.textContent = message;
+    if (offerRetry) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'link';
+      again.textContent = 'Try again';
+      // The map is built once per visit, so trying again means loading the app again.
+      again.addEventListener('click', (e) => {
+        e.stopPropagation(); // not a tap on the map
+        location.reload();
+      });
+      note.append(' ', again);
+    }
   }
 
   async function build(slot) {
@@ -2876,17 +2905,17 @@ const SpotMap = (() => {
       }
     });
     map.on('data', (e) => {
-      if (e.dataType === 'source' && e.tile) tilesOk += 1;
+      // Pieces of the map itself, not of the shapes this file draws on top of it.
+      if (e.dataType === 'source' && e.tile && e.sourceId !== 'radius' && e.sourceId !== 'zones') tilesOk += 1;
     });
     map.on('error', () => {
       tileErrors += 1;
     });
     setTimeout(() => {
-      if (imagery !== 'none' && tilesOk === 0 && tileErrors > 0) {
-        say("Map images couldn't be loaded. Pins and distances still work.");
-      }
+      if (imagery !== 'none' && tilesOk === 0 && tileErrors > 0) say(NO_IMAGES, true);
     }, 8000);
-    if (imagery === 'none') say('No map imagery is configured. Pins and distances still work.');
+    if (imageryFailed) say(NO_IMAGES, true);
+    else if (imagery === 'none') say('No map imagery is configured. Pins and distances still work.');
 
     styleReady = new Promise((resolve) => {
       map.once('style.load', () => {
@@ -2974,9 +3003,9 @@ const SpotMap = (() => {
 
     // For tests and troubleshooting.
     info() {
-      if (!map) return { created: false, unavailable, imagery };
+      if (!map) return { created: false, unavailable, imagery, imageryFailed };
       const center = map.getCenter();
-      return { created: true, unavailable, imagery, tilesOk, tileErrors, zoom: map.getZoom(), center: { lat: center.lat, lng: center.lng } };
+      return { created: true, unavailable, imagery, imageryFailed, tilesOk, tileErrors, zoom: map.getZoom(), center: { lat: center.lat, lng: center.lng } };
     },
 
     // Where a position is on screen, in page coordinates.
@@ -4819,8 +4848,8 @@ boot();
   $('header').after(box('note',
     '<strong>Standalone demo.</strong> The "server", its accounts and the neighbors are all made up and ' +
     'live in this browser\'s storage; sign-in codes appear on screen instead of being emailed. The one ' +
-    'thing fetched from the internet is the map\'s imagery, from OpenStreetMap, which sees the area you ' +
-    'look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
+    'thing fetched from the internet is the map itself — OpenStreetMap\'s map, served by OpenFreeMap, ' +
+    'which sees the area you look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
     'different email to be a second real person.'));
 
   // ---------- a sample place, instead of your real location ----------

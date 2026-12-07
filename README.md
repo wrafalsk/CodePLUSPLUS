@@ -14,7 +14,7 @@ and chosen on a real street map.
 
 Open [`spotswap-standalone.html`](spotswap-standalone.html) in a browser. It
 is the whole app in one file, with browser storage standing in for the server.
-The only thing it fetches from the internet is the map's imagery.
+The only thing it fetches from the internet is the map itself.
 
 - Sign in with any email. The code appears on screen, since a file can't send
   email.
@@ -168,10 +168,10 @@ mailer is configured, rather than writing codes to the log.
 | `MAILER_MODULE` | — | Path to a module that delivers sign-in codes |
 | `DEV_SHOW_LOGIN_CODES` | off | Set to `1` to show codes in the browser; ignored in production |
 | `NODE_ENV` | — | `production` requires `MAILER_MODULE` and disables on-screen codes |
-| `MAP_TILE_URL` | OpenStreetMap's tile server | Image tiles for the map, as a `{z}/{x}/{y}` URL |
-| `MAP_ATTRIBUTION` | © OpenStreetMap contributors | The credit shown on the map; HTML |
+| `MAP_STYLE_URL` | OpenFreeMap's "liberty" style | The map: a MapLibre vector style. `off` to use image tiles only |
+| `MAP_TILE_URL` | OpenStreetMap's tile server | Image tiles to fall back on, as a `{z}/{x}/{y}` URL. `off` for none |
+| `MAP_ATTRIBUTION` | © OpenStreetMap contributors | The credit shown on the image tiles; HTML |
 | `MAP_TILE_MAX_ZOOM` | `19` | The deepest zoom level `MAP_TILE_URL` serves |
-| `MAP_STYLE_URL` | — | A MapLibre vector style to use instead of image tiles |
 | `MAP_START` | `20,0,1.2` (the whole world) | Where the map opens before a pin exists, as `lat,lng,zoom` |
 
 The prototype keeps all data in memory, so **accounts are lost when the server
@@ -180,21 +180,30 @@ restarts**. See the privacy doc for what a real deployment needs.
 ## The map
 
 The map is drawn by [MapLibre GL JS](https://maplibre.org), which is copied
-into `public/vendor/` so there is still nothing to install and no CDN. Where
-the imagery comes from is configuration:
+into `public/vendor/` so there is still nothing to install and no CDN. It
+shows OpenStreetMap's map data, and where that is fetched from is
+configuration:
 
-- **By default**, image tiles from OpenStreetMap's own tile server. That is
-  right for trying the app out and wrong for an app with real traffic: the
-  server runs on donated resources and has a
-  [usage policy](https://operations.osmfoundation.org/policies/tiles/). Before
-  real users, point `MAP_TILE_URL` or `MAP_STYLE_URL` at a provider you have an
-  arrangement with, or at tiles you host.
-- **If `MAP_STYLE_URL` is set**, that vector style is tried first. If it
-  can't be fetched within five seconds, the app falls back to the image tiles.
-- **If no imagery loads at all**, the map says so and carries on as a blank
-  surface. Every pin and distance is a real coordinate either way.
+- **First choice: [OpenFreeMap](https://openfreemap.org)'s vector map.** It
+  needs no key and no account, and it answers any page that asks — including
+  the single-file demo opened straight from disk.
+- **Fallback: image tiles from OpenStreetMap's own server**, used if the
+  first choice can't be loaded. That server only answers pages that say which
+  website they are on, and a file opened from disk has no website to name; it
+  gets a picture reading "Access blocked" in place of every piece of the map.
+  So the app uses this fallback from a web address and never from a file.
+- **If neither can be used**, the map says so, offers to try again, and
+  carries on as a blank surface. Every pin and distance is a real coordinate
+  either way.
 
-Whoever serves the imagery sees which areas are looked at, and from which IP
+Neither default is a decision for an app with real traffic. OpenFreeMap is a
+free public service paid for by donations, and OpenStreetMap's tile server
+runs on donated resources under a
+[usage policy](https://operations.osmfoundation.org/policies/tiles/) that
+rules out heavy use. Before real users, point `MAP_STYLE_URL` at a provider
+you have an arrangement with, or at a map you host yourself.
+
+Whoever serves the map sees which areas are looked at, and from which IP
 address. They are not sent anything about accounts, pins or spots.
 
 ## The numbers behind the matching
@@ -267,10 +276,10 @@ after changing anything in `public/`, `standalone/` or those four files, run
   the pin, or sharing your location.
 - **Following your location needs the app open.** A web app cannot read
   location in the background; that would take a native app.
-- **A vector map style is untested.** The fallback from `MAP_STYLE_URL` to
-  image tiles has been exercised; an actual vector style has not been loaded
-  during development.
-- **The default map tiles are for trying things out**, as described above.
+- **The default map hosts are for trying things out**, as described above.
+  OpenFreeMap itself has not been reachable from the environment this was
+  developed in; the vector-map path is tested there against a stand-in host of
+  the same shape, from a web address and from a file.
 - **Kudos rest on trust.** Either person can confirm a swap, so two people —
   or one person with two accounts — could award themselves Kudos. Before
   Kudos are used for anything that matters they need a stronger check, such as

@@ -7,11 +7,11 @@
 // wants shown — a pin, a walking radius, nearby spots, the spot you are
 // matched with — and this draws it.
 //
-// Where the imagery comes from is configuration (see server/server.js). A
-// vector style is tried first if one is configured; otherwise, or if it
-// cannot be loaded, plain image tiles are used; and if those cannot be loaded
-// either, the map still works as a blank surface. Every position is a real
-// coordinate whether or not there is a picture underneath it.
+// Where the imagery comes from is configuration (see server/api.js). A vector
+// style is tried first; if it cannot be loaded, plain image tiles are used —
+// but only on a page with a web address, see chooseStyle() — and failing that
+// the map still works as a blank surface. Every position is a real coordinate
+// whether or not there is a picture underneath it.
 
 const SpotMap = (() => {
   const VIEW_KEY = 'spotswap.mapView';
@@ -24,6 +24,7 @@ const SpotMap = (() => {
   let styleReady = null; // resolves once layers can be added
   let unavailable = false; // true if no map can be created in this browser
   let imagery = 'unknown'; // 'vector' | 'tiles' | 'none'
+  let imageryFailed = false; // imagery is configured, but none of it could be used
   let current = {}; // what the current screen last asked for
   let calls = 0;
   let rememberView = true; // off between signing out and the next screen that shows the map
@@ -46,20 +47,29 @@ const SpotMap = (() => {
     }
   }
 
-  async function chooseStyle() {
-    if (settings.styleUrl) {
-      try {
-        const res = await fetchWithTimeout(settings.styleUrl, 5000);
-        if (res.ok) {
-          const style = await res.json();
-          imagery = 'vector';
-          return style;
-        }
-      } catch {
-        /* fall back to image tiles */
-      }
+  // Image tile servers commonly answer only pages that say which website they
+  // are on — OpenStreetMap's does — and a page opened from a file on disk has
+  // no website to name. Asking anyway gets a picture saying "access blocked"
+  // in place of every piece of the map, so from such a page we don't ask.
+  const pageHasWebAddress = /^https?:$/.test(location.protocol);
+
+  async function styleLoads(url) {
+    try {
+      const res = await fetchWithTimeout(url, 8000);
+      if (!res.ok) return false;
+      const style = await res.json(); // a style, not an error page
+      return !!style && Array.isArray(style.layers);
+    } catch {
+      return false;
     }
-    if (settings.tileUrl) {
+  }
+
+  async function chooseStyle() {
+    if (settings.styleUrl && await styleLoads(settings.styleUrl)) {
+      imagery = 'vector';
+      return settings.styleUrl; // by address, so that anything relative inside it resolves
+    }
+    if (settings.tileUrl && pageHasWebAddress) {
       imagery = 'tiles';
       return {
         version: 8,
@@ -76,6 +86,7 @@ const SpotMap = (() => {
       };
     }
     imagery = 'none';
+    imageryFailed = !!(settings.styleUrl || settings.tileUrl);
     return {
       version: 8,
       sources: {},
@@ -236,7 +247,9 @@ const SpotMap = (() => {
     map.addLayer({ id: 'zones-line', type: 'line', source: 'zones', paint: { 'line-color': byFit(cssColor('--primary')), 'line-width': 1.5 } });
   }
 
-  function say(message) {
+  const NO_IMAGES = "The map's pictures couldn't be loaded. Pins and distances still work.";
+
+  function say(message, offerRetry) {
     let note = host.querySelector('.map-note');
     if (!note) {
       note = document.createElement('div');
@@ -244,6 +257,18 @@ const SpotMap = (() => {
       host.append(note);
     }
     note.textContent = message;
+    if (offerRetry) {
+      const again = document.createElement('button');
+      again.type = 'button';
+      again.className = 'link';
+      again.textContent = 'Try again';
+      // The map is built once per visit, so trying again means loading the app again.
+      again.addEventListener('click', (e) => {
+        e.stopPropagation(); // not a tap on the map
+        location.reload();
+      });
+      note.append(' ', again);
+    }
   }
 
   async function build(slot) {
@@ -280,17 +305,17 @@ const SpotMap = (() => {
       }
     });
     map.on('data', (e) => {
-      if (e.dataType === 'source' && e.tile) tilesOk += 1;
+      // Pieces of the map itself, not of the shapes this file draws on top of it.
+      if (e.dataType === 'source' && e.tile && e.sourceId !== 'radius' && e.sourceId !== 'zones') tilesOk += 1;
     });
     map.on('error', () => {
       tileErrors += 1;
     });
     setTimeout(() => {
-      if (imagery !== 'none' && tilesOk === 0 && tileErrors > 0) {
-        say("Map images couldn't be loaded. Pins and distances still work.");
-      }
+      if (imagery !== 'none' && tilesOk === 0 && tileErrors > 0) say(NO_IMAGES, true);
     }, 8000);
-    if (imagery === 'none') say('No map imagery is configured. Pins and distances still work.');
+    if (imageryFailed) say(NO_IMAGES, true);
+    else if (imagery === 'none') say('No map imagery is configured. Pins and distances still work.');
 
     styleReady = new Promise((resolve) => {
       map.once('style.load', () => {
@@ -378,9 +403,9 @@ const SpotMap = (() => {
 
     // For tests and troubleshooting.
     info() {
-      if (!map) return { created: false, unavailable, imagery };
+      if (!map) return { created: false, unavailable, imagery, imageryFailed };
       const center = map.getCenter();
-      return { created: true, unavailable, imagery, tilesOk, tileErrors, zoom: map.getZoom(), center: { lat: center.lat, lng: center.lng } };
+      return { created: true, unavailable, imagery, imageryFailed, tilesOk, tileErrors, zoom: map.getZoom(), center: { lat: center.lat, lng: center.lng } };
     },
 
     // Where a position is on screen, in page coordinates.

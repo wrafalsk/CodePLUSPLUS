@@ -302,7 +302,7 @@ label.check input {
 .map-note {
   position: absolute;
   left: 0.5rem;
-  right: 0.5rem;
+  right: 3.25rem; /* clear of the zoom buttons */
   top: 0.5rem;
   z-index: 2;
   padding: 0.4rem 0.6rem;
@@ -312,6 +312,7 @@ label.check input {
   border: 1px solid var(--accent);
   font-size: 0.8rem;
 }
+.map-note button.link { padding: 0; font-size: inherit; color: var(--primary); }
 
 /* Your pin: where you want to park, or where a search is centered. */
 .map-pin { color: var(--primary); line-height: 0; cursor: grab; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
