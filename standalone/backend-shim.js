@@ -3,23 +3,25 @@
 // It runs the real rules (server/core.js) and the real API (server/api.js) —
 // both are inlined into the page as window.SpotSwapModules — against data kept
 // in this browser's localStorage, and answers the app's fetch() calls with
-// them. So the demo behaves exactly like the server version, minus the network.
+// them. So the demo behaves exactly like the server version, minus the server.
 //
 // Demo shortcuts the real server does NOT take: sign-in codes are handed
 // straight to the page (a file can't send email), and nothing is hashed,
 // because the data never leaves this browser's own storage.
 //
 // It also plays the part of the neighbors: made-up drivers who announce spots
-// and take yours, so that every screen can be reached by one person in one tab.
+// and take yours, so that every screen can be reached by one person in one
+// tab. And it can stand in for the phone's location, to act out a drive.
 (function () {
   'use strict';
 
-  const { core: coreModule, api: apiModule, vehicles, grid } = window.SpotSwapModules;
+  const { core: coreModule, api: apiModule, vehicles, geo } = window.SpotSwapModules;
 
-  const DB_KEY = 'spotswap.demo.v3';
+  const DB_KEY = 'spotswap.demo.v4';
   const GRACE_KEY = 'spotswap.demo.grace';
   const AUTOPLAY_KEY = 'spotswap.demo.autoplay';
   const TOKEN_KEY = 'spotswap.token';
+  const MINUTE = 60 * 1000;
 
   // Each tab keeps its own session, so each tab can be a different neighbor,
   // while the "server" data is shared by every tab.
@@ -59,7 +61,11 @@
     { gracePeriodMinutes: graceMinutes(), loginCodeResendSeconds: 0, loginCodeMaxPerHour: 1000 }
   );
 
-  const api = apiModule.createApi(core, { sendLoginCode: async () => {}, showLoginCodes: true });
+  const api = apiModule.createApi(core, {
+    sendLoginCode: async () => {},
+    showLoginCodes: true,
+    map: apiModule.DEFAULT_MAP,
+  });
 
   function load() {
     try {
@@ -97,11 +103,14 @@
 
   // ---------- in place of the network ----------
 
+  // Only the app's own API is answered here. Everything else — which in
+  // practice means the map's imagery — goes out to the network as usual.
   const realFetch = window.fetch ? window.fetch.bind(window) : null;
   window.fetch = async function (input, init = {}) {
-    const url = new URL(typeof input === 'string' ? input : input.url, 'http://demo.local');
-    if (!url.pathname.startsWith('/api/')) return realFetch(input, init);
+    const address = typeof input === 'string' ? input : input.url;
+    if (!/^\/api\//.test(address)) return realFetch(input, init);
 
+    const url = new URL(address, 'http://demo.local');
     const auth = (init.headers && init.headers.Authorization) || '';
     const method = (init.method || 'GET').toUpperCase();
     let result;
@@ -143,11 +152,11 @@
   const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor', 'Ines', 'Theo'];
   const COLORS = ['Silver', 'Red', 'White', 'Green', 'Black', 'Grey', 'Blue'];
   const NOTES = ['', '', '', 'by the hydrant', 'outside the bakery', 'under the big maple', 'near the bus stop'];
-  const MINUTE = 60 * 1000;
 
   const autoplay = () => localStorage.getItem(AUTOPLAY_KEY) !== '0';
   const signedIn = () => core.getUserByToken(sessionStorage.getItem(TOKEN_KEY));
   const isBot = (userId) => !!(core.state.users[userId] && core.state.users[userId].bot);
+  const requestOf = (userId) => Object.values(core.state.requests).find((r) => r.userId === userId);
 
   function addBot(model, near) {
     const bot = {
@@ -158,7 +167,6 @@
       neighborhood: near.neighborhood,
       vehicle: vehicles.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
       pin: near.pos,
-      pinLabel: grid.labelFor(near.pos),
       radiusBlocks: 4,
       anyDistance: true,
       pro: true,
@@ -170,19 +178,11 @@
     return bot;
   }
 
-  // A street location `min` to `max` blocks' walk from `center`.
+  // A real position between `min` and `max` blocks from `center`, in a random direction.
   function placeNear(center, min, max) {
-    for (let tries = 0; tries < 40; tries++) {
-      const distance = min + Math.random() * (max - min);
-      const share = Math.random();
-      const pos = grid.snapToStreet({
-        x: center.x + (Math.random() < 0.5 ? -1 : 1) * distance * share,
-        y: center.y + (Math.random() < 0.5 ? -1 : 1) * distance * (1 - share),
-      });
-      const actual = grid.blocksBetween(center, pos);
-      if (actual >= min && actual <= max) return pos;
-    }
-    return grid.snapToStreet(center);
+    const meters = (min + Math.random() * (max - min)) * geo.METERS_PER_BLOCK;
+    const angle = Math.random() * 2 * Math.PI;
+    return geo.offset(center, meters * Math.cos(angle), meters * Math.sin(angle));
   }
 
   // A neighbor announces a spot. With `request`, it is one that request can
@@ -193,11 +193,11 @@
     if (request) {
       model = pick(catalog.filter((v) => v.lengthM >= me.vehicle.lengthM));
       const reach = request.radiusBlocks === null ? 4 : Math.min(4, request.radiusBlocks);
-      pos = placeNear(request.center, Math.min(1, reach), reach);
+      pos = placeNear(request.center, Math.min(0.5, reach * 0.5), reach * 0.9);
       leavingAt = Math.max(request.arriveAt, Date.now()) + 4 * MINUTE;
     } else {
       model = pick(catalog);
-      pos = grid.snapToStreet({ x: Math.random() * grid.SIZE, y: Math.random() * grid.SIZE });
+      pos = placeNear(me.pin, 0.5, 8); // some of these will be further than you'll walk
       leavingAt = Date.now() + (5 + Math.floor(Math.random() * 25)) * MINUTE;
     }
     const bot = addBot(model, { neighborhood: me.neighborhood, pos });
@@ -258,7 +258,7 @@
     const me = signedIn();
     if (!me || !core.isProfileComplete(me) || !autoplay()) return tidied;
 
-    const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+    const request = requestOf(me.id);
     const looking = watch('request', request ? `${request.id}:${request.status}:${request.spotId}` : 'none');
     if (request && request.status === 'searching' && !looking.done && Date.now() - looking.since > 4500) {
       looking.done = true;
@@ -273,6 +273,56 @@
     }
     return tidied; // true makes the tidy-up get saved even if nobody needs telling
   }, { alwaysSave: false }), 1000);
+
+  // ---------- a pretend phone ----------
+
+  // Stands in for the device's location, so that things which need a real
+  // journey can be acted out at a desk. While it is switched on, the app reads
+  // its location from here instead of from the browser.
+  //
+  // It is either parked at a fixed place, or driving: starting some minutes
+  // out and closing in on wherever your open request is searching, quickly.
+  let pretend = null; // { place } or { from, minutes, seconds, startedAt }
+
+  function pretendPosition() {
+    if (pretend.place) return pretend.place;
+    // The clock starts once there is a request to drive towards.
+    const state = load();
+    const me = state.users[(state.sessions[sessionStorage.getItem(TOKEN_KEY)] || {}).userId];
+    const request = me && Object.values(state.requests).find((r) => r.userId === me.id && r.preArrival);
+    const goal = request ? request.center : pretend.goal;
+    if (request && !pretend.startedAt) pretend.startedAt = Date.now();
+    const done = pretend.startedAt ? Math.min(1, (Date.now() - pretend.startedAt) / (pretend.seconds * 1000)) : 0;
+    return {
+      lat: pretend.from.lat + (goal.lat - pretend.from.lat) * done,
+      lng: pretend.from.lng + (goal.lng - pretend.from.lng) * done,
+    };
+  }
+
+  const pretendDevice = {
+    getCurrentPosition(onFix) {
+      const p = pretendPosition();
+      setTimeout(() => onFix({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 10 } }), 150);
+    },
+    watchPosition(onFix) {
+      const tick = () => {
+        if (!pretend) return;
+        const p = pretendPosition();
+        onFix({ coords: { latitude: p.lat, longitude: p.lng, accuracy: 10 } });
+      };
+      setTimeout(tick, 150);
+      return setInterval(tick, 1000);
+    },
+    clearWatch(id) {
+      clearInterval(id);
+    },
+  };
+
+  function setPretend(value) {
+    pretend = value;
+    if (value) window.SPOTSWAP_GEOLOCATION = pretendDevice;
+    else delete window.SPOTSWAP_GEOLOCATION;
+  }
 
   // ---------- for the demo's own controls ----------
 
@@ -296,30 +346,32 @@
       return transact(() => {
         const me = signedIn();
         if (!me) return { signedIn: false };
-        const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const request = requestOf(me.id);
         const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
         return {
           signedIn: true,
           ready: core.isProfileComplete(me),
           matchedWithNeighbor: !!(spot && isBot(spot.userId)),
           leaverName: spot ? spot.ownerName : null,
+          pretending: pretend ? (pretend.place ? 'parked' : 'driving') : null,
         };
       }, { alwaysSave: false });
     },
 
-    // A neighbor announces a spot somewhere in the neighborhood, in any size
-    // of car — so some will be too small or too far for you.
+    // A neighbor announces a spot somewhere around you, in any size of car —
+    // so some will be too small, and some further than you'll walk.
     addNeighborSpot() {
       return transact(() => {
         const me = signedIn();
         if (!me || !core.isProfileComplete(me)) return null;
         const { bot, spot } = botAnnounces(me, null);
+        const blocks = geo.blocksBetween(me.pin, spot.pos);
         return {
           name: bot.name,
           car: bot.vehicle.label,
           fit: vehicles.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit,
-          blocks: grid.blocksBetween(me.pin, spot.pos),
-          inRange: me.anyDistance || grid.blocksBetween(me.pin, spot.pos) <= me.radiusBlocks,
+          blocks: Math.round(blocks),
+          inRange: me.anyDistance || blocks <= me.radiusBlocks,
         };
       });
     },
@@ -329,7 +381,7 @@
     neighborLosesSpot() {
       return transact(() => {
         const me = signedIn();
-        const request = me && Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const request = me && requestOf(me.id);
         const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
         if (!spot || !isBot(spot.userId)) return false;
         core.reportLost(core.state.users[spot.userId], spot.id, 'non-app');
@@ -337,10 +389,36 @@
       });
     },
 
+    // The pretend phone, parked at one place. For trying the app without
+    // sharing where you really are.
+    pretendToBeAt(place) {
+      setPretend({ place });
+    },
+
+    // The pretend phone, driving in: it starts `minutes` out from your pin and,
+    // once you have asked for a spot on your way, closes in over `seconds`.
+    async pretendToDriveIn(minutes, seconds) {
+      const me = await transact(() => {
+        const user = signedIn();
+        return user && user.pin ? { pin: user.pin } : null;
+      }, { alwaysSave: false });
+      if (!me) return false;
+      const from = geo.offset(me.pin, minutes * core.config.etaMetersPerMinute, 0);
+      setPretend({ from, goal: me.pin, minutes, seconds, startedAt: null });
+      return true;
+    },
+
+    stopPretending() {
+      setPretend(null);
+    },
+
+    // Everything kept in this browser: the made-up server's data, the demo's
+    // switches, and what the app itself remembers on a device (the map's last
+    // view, and each account's location setting).
     reset() {
-      localStorage.removeItem(DB_KEY);
-      localStorage.removeItem(GRACE_KEY);
-      localStorage.removeItem(AUTOPLAY_KEY);
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('spotswap.')) localStorage.removeItem(key);
+      }
       sessionStorage.clear();
     },
   };

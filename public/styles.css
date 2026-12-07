@@ -282,18 +282,100 @@ label.check input {
   padding-top: 0.75rem;
 }
 
-/* ---------- maps ---------- */
+/* ---------- the map ---------- */
 
-canvas.map {
+/* Each screen has a slot; the one real map is moved into whichever is showing. */
+.map-slot {
+  height: 20rem;
+  margin: 0.5rem 0 0.25rem;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: var(--map-block);
+  border: 1px solid var(--border);
+}
+.map-slot.short { height: 15rem; }
+.map-slot > .note { margin: 1rem; }
+
+.map-host { position: relative; width: 100%; height: 100%; }
+.map-host.picking .maplibregl-canvas { cursor: crosshair; }
+
+.map-note {
+  position: absolute;
+  left: 0.5rem;
+  right: 0.5rem;
+  top: 0.5rem;
+  z-index: 2;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.4rem;
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--accent);
+  font-size: 0.8rem;
+}
+
+/* Your pin: where you want to park, or where a search is centered. */
+.map-pin { color: var(--primary); line-height: 0; cursor: grab; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.map-pin.car { color: var(--accent); }
+
+/* The exact spot you are matched with. */
+.map-target {
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 50%;
+  background: var(--ok);
+  color: #fff;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 0 var(--ok);
+  animation: target-pulse 1.6s ease-out infinite;
+}
+@keyframes target-pulse {
+  from { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 70%, transparent); }
+  to { box-shadow: 0 0 0 1.1rem transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .map-target { animation: none; }
+}
+
+/* Somebody else's spot, known only to about a block. */
+.map-chip {
+  width: 1.6rem;
+  height: 1.6rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  line-height: 1;
+  background: var(--ok);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+}
+.map-chip.tight { background: var(--accent); }
+.map-chip.too-big { background: var(--danger); }
+.map-chip.taken { background: var(--muted); }
+
+/* MapLibre's own controls, matched to the theme. */
+.maplibregl-ctrl-attrib { font-size: 0.65rem; }
+
+/* The connecting illustration. */
+canvas.anim {
   display: block;
   width: 100%;
   margin: 0.5rem 0 0.25rem;
   border-radius: 0.5rem;
 }
-canvas.map.pickable { cursor: crosshair; }
-canvas.map:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+button.locate { width: 100%; margin-top: 0.5rem; }
+.locate-note { margin: 0.35rem 0 0; }
 
 .where { font-weight: 600; font-size: 0.95rem; margin: 0.5rem 0; }
+
+.card.flash { outline: 3px solid var(--primary); outline-offset: 2px; }
+
+#location-settings { margin-top: 2rem; }
 
 #view-connect h2 { font-size: 1.3rem; margin-top: 0.75rem; }
 #view-connect .card-actions { margin-top: 1rem; }

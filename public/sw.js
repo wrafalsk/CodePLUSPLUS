@@ -2,8 +2,12 @@
 
 // Minimal service worker: cache the app shell so the UI loads instantly,
 // but never cache /api/ — matching data must always be live.
-const CACHE = 'spotswap-shell-v3';
-const SHELL = ['/', '/styles.css', '/gridmap.js', '/app.js', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'spotswap-shell-v4';
+const SHELL = [
+  '/', '/styles.css', '/app.js', '/spotmap.js', '/connecting.js',
+  '/vendor/maplibre-gl/maplibre-gl.js', '/vendor/maplibre-gl/maplibre-gl.css',
+  '/manifest.webmanifest', '/icon.svg',
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
@@ -21,6 +25,9 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
+  // Only the app's own files. Map imagery comes from another site and is left
+  // to the browser's ordinary cache — keeping every tile here would never stop growing.
+  if (url.origin !== self.location.origin) return;
   if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') return;
   event.respondWith(
     fetch(event.request)

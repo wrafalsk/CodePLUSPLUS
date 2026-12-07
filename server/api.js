@@ -8,15 +8,36 @@
 // Pure JS: no Node APIs.
 
 const vehicles = require('./vehicles');
-const grid = require('./grid');
+const geo = require('./geo');
 
 function fail(status, message, code) {
   return Object.assign(new Error(message), { status, code });
 }
 
+// Where the map's imagery comes from, unless configured otherwise. The
+// browser fetches it straight from the provider, so the provider sees which
+// areas are looked at and from which IP address; it is told nothing else.
+//
+// The default is OpenStreetMap's own tile server: fine for trying the app out,
+// not meant for an app with real traffic. Before that, set styleUrl to a
+// provider that is. OpenFreeMap needs no key:
+//   https://tiles.openfreemap.org/styles/liberty
+// If a style can't be loaded, the app falls back to the tiles.
+const DEFAULT_MAP = {
+  styleUrl: '', // a MapLibre vector style; tried first when set
+  tileUrl: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+  tileAttribution:
+    '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a>',
+  tileMaxZoom: 19,
+  // Where the map opens for someone with no pin who hasn't shared their
+  // location: the whole world, rather than assuming a city.
+  start: { lat: 20, lng: 0, zoom: 1.2 },
+};
+
 // options.sendLoginCode(email, code): delivers a sign-in code.
 // options.showLoginCodes: also hand the code to the browser (development and
 // the standalone demo only).
+// options.map: where the map imagery comes from and where it opens.
 function createApi(core, options) {
   function requireUser(token) {
     const user = core.getUserByToken(token);
@@ -35,9 +56,12 @@ function createApi(core, options) {
         gracePeriodMinutes: c.gracePeriodMinutes,
         spotMarginM: vehicles.SPOT_MARGIN_M,
         sizeClasses: vehicles.SIZE_CLASSES,
-        grid: grid.definition(),
+        map: options.map,
+        metersPerBlock: geo.METERS_PER_BLOCK,
+        etaMetersPerMinute: c.etaMetersPerMinute,
         defaultRadiusBlocks: c.defaultRadiusBlocks,
         maxRadiusBlocks: c.maxRadiusBlocks,
+        horizonBlocks: c.horizonBlocks,
         maxArriveMinutes: c.maxArriveMinutes,
         leadMinutesOptions: c.leadMinutesOptions,
         maxWaitMinutes: c.maxWaitMinutes,
@@ -50,11 +74,6 @@ function createApi(core, options) {
 
     if (name === 'GET /api/vehicles/lookup') {
       return ok({ match: vehicles.lookupVehicle(query.get('make'), query.get('model')) });
-    }
-
-    // Turns a tap on the map into a street location and its block-level name.
-    if (name === 'GET /api/grid/describe') {
-      return ok(grid.describe({ x: query.get('x'), y: query.get('y') }));
     }
 
     // ---------- passwordless sign-in ----------
@@ -134,6 +153,11 @@ function createApi(core, options) {
 
     if (name === 'POST /api/requests/cancel') return ok(core.cancelRequest(requireUser(token)));
 
+    // A device in "always" location mode reporting how far away it now is.
+    if (name === 'PUT /api/requests/eta') {
+      return ok({ request: core.requestView(core.updateRequestEta(requireUser(token), body)) });
+    }
+
     throw fail(404, 'not found');
   }
 
@@ -149,4 +173,4 @@ function createApi(core, options) {
   };
 }
 
-module.exports = { createApi };
+module.exports = { createApi, DEFAULT_MAP };

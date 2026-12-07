@@ -5,21 +5,23 @@
 const sessionStore = window.SPOTSWAP_SESSION_STORAGE || window.localStorage;
 const TOKEN_KEY = 'spotswap.token';
 const HIDE_KEY = 'spotswap.hideTooSmall';
+const LOCATION_MODE_KEY = 'spotswap.locationMode';
 // The live stream delivers changes instantly; polling is a fallback.
 const POLL_MS = 30 * 1000;
 const FT_PER_M = 3.28084;
 // The connecting screen doubles as a loading screen: even an instant match is
 // held back this long, so the search is something you can see happen.
 const MIN_CONNECT_MS = 2800;
-const CONNECT_SPAN = 4.6; // blocks shown across on the connecting screen
-const ARRIVE_OPTIONS = [10, 15, 20, 30, 45, 60];
 const VIEWS = ['auth', 'profile', 'area', 'app', 'announce', 'request', 'connect'];
 
 const $ = (sel) => document.querySelector(sel);
 
 let token = sessionStore.getItem(TOKEN_KEY);
 let me = null;
-let config = { gracePeriodMinutes: 15, sizeClasses: [], leadMinutesOptions: [], maxRadiusBlocks: 10, grid: null };
+let config = {
+  gracePeriodMinutes: 15, sizeClasses: [], leadMinutesOptions: [], maxRadiusBlocks: 10,
+  metersPerBlock: 80, etaMetersPerMinute: 270, horizonBlocks: 40, maxArriveMinutes: 90, map: null,
+};
 let catalog = [];
 let appState = { spots: [], request: null, notice: null };
 let currentView = 'auth';
@@ -29,20 +31,20 @@ let tickTimer = null;
 let stream = null;
 let streamRetry = null;
 let lookupTimer = null;
+let animation = null; // the connecting animation, created on first use
+let connectTimers = [];
+let homeMapKey = null; // what the home map was last framed around
+let stopEtaWatch = null; // set while location is being followed for a live arrival time
+let etaSent = { minutes: null, at: 0 };
 
-const maps = {}; // GridMap instances, created once the grid is known
 const ui = {
   areaPin: null, // the pin being edited on the parking-area screen
-  areaLabel: '',
-  announcePos: null,
-  announceLabel: '',
+  announcePos: null, // where the car is, on the announce screen
   requestCenter: null, // a one-off place to search around
-  requestLabel: '',
   lostPanel: null, // id of the spot whose "someone else took it" panel is open
   seenNoticeId: undefined, // undefined until the first state has loaded
-  connect: null, // { revealAt, intro, banner, pending } while the connecting screen is up
+  connect: null, // { revealAt, intro, banner, pending, mapSpot } while the connecting screen is up
 };
-let connectTimers = [];
 
 // ---------- helpers ----------
 
@@ -119,6 +121,27 @@ function blocksText(n) {
   return `${Number.isInteger(v) ? v : v.toFixed(1)} block${v === 1 ? '' : 's'}`;
 }
 
+// How far away something is, in words. A position that has been blurred to
+// about a block gets "about" and a rounder number to match.
+function distanceText(blocks, direction, from, approximate) {
+  if (blocks === null || blocks === undefined) return '';
+  if (blocks < 0.5) return `right by ${from}`;
+  const shown = !approximate ? blocks : blocks < 3 ? Math.round(blocks * 2) / 2 : Math.round(blocks);
+  return `${approximate ? 'about ' : ''}${blocksText(shown)}${direction ? ` ${direction}` : ''} of ${from}`;
+}
+
+function metersBetween(a, b) {
+  const rad = (deg) => (deg * Math.PI) / 180;
+  const h1 = Math.sin(rad(b.lat - a.lat) / 2) ** 2 +
+    Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.min(1, Math.sqrt(h1)));
+}
+
+// A rough driving time for a straight-line distance.
+function minutesAway(from, to) {
+  return Math.min(config.maxArriveMinutes, Math.ceil(metersBetween(from, to) / config.etaMetersPerMinute));
+}
+
 function kudos(n) {
   return `★ ${n || 0}`;
 }
@@ -130,10 +153,6 @@ function whenText(spot) {
   return spot.mode === 'warming'
     ? `🔥 Warming up — leaving in ${fmtCountdown(spot.leavingAt)}`
     : `🕐 Leaving at ${fmtTime(spot.leavingAt)}`;
-}
-
-function whereText(spot) {
-  return `📍 ${spot.locationLabel}${spot.note ? ` — ${spot.note}` : ''}`;
 }
 
 function sizeText(spot) {
@@ -157,10 +176,11 @@ function show(view) {
   for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
   $('#me-label').hidden = !['app', 'announce', 'request', 'connect'].includes(view);
   if (view !== 'connect') {
-    maps.connect?.stop();
+    animation?.stop();
     connectTimers.forEach(clearTimeout);
     connectTimers = [];
   }
+  if (view !== 'app') homeMapKey = null; // the one map has been lent to another screen
   window.scrollTo(0, 0);
 }
 
@@ -171,6 +191,8 @@ function stopLive() {
   pollTimer = tickTimer = null;
   stream?.close();
   stream = null;
+  stopEtaWatch?.();
+  stopEtaWatch = null;
 }
 
 function signOutLocal() {
@@ -183,6 +205,7 @@ function signOutLocal() {
   ui.connect = null;
   stopLive();
   $('#email-form').reset(); // don't leave the address behind on a shared device
+  SpotMap.forget(); // nor where the map was looking
   showEmailStep();
   show('auth');
 }
@@ -199,6 +222,165 @@ function route() {
   } else {
     enterApp();
   }
+}
+
+// ---------- location ----------
+
+// The rule: your location is read once, at the moment you ask for it. Only if
+// you have chosen "Always" does the app keep reading it — and even then your
+// position stays on the device; what is sent is "minutes away".
+const LOCATE_ERRORS = {
+  1: 'Location is blocked for this page. You can still place the pin by tapping the map.',
+  2: "Your location couldn't be found just now. You can place the pin by tapping the map.",
+  3: 'Finding your location took too long. You can place the pin by tapping the map.',
+};
+
+const Locator = {
+  // The standalone demo can swap in a pretend device, to act out a drive.
+  source() {
+    return window.SPOTSWAP_GEOLOCATION || navigator.geolocation || null;
+  },
+  // "Always" is a standing permission that one person gave on this device, so
+  // it is remembered for their account only. Anyone else who signs in here
+  // starts at "only when I tap".
+  modeKey() {
+    return me ? `${LOCATION_MODE_KEY}:${me.id}` : null;
+  },
+  mode() {
+    const key = this.modeKey();
+    return key && localStorage.getItem(key) === 'always' ? 'always' : 'ask';
+  },
+  setMode(mode) {
+    const key = this.modeKey();
+    if (!key) return;
+    if (mode === 'always') localStorage.setItem(key, 'always');
+    else localStorage.removeItem(key);
+  },
+  // One fresh reading, taken now.
+  once() {
+    const source = this.source();
+    if (!source) return Promise.reject(new Error("This browser can't share its location. Tap the map instead."));
+    if (source === navigator.geolocation && window.isSecureContext === false) {
+      // E.g. a phone opening a computer's LAN address over plain http.
+      return Promise.reject(new Error('Browsers only share location with pages opened over HTTPS. You can still place the pin by tapping the map.'));
+    }
+    return new Promise((resolve, reject) => {
+      source.getCurrentPosition(
+        (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+        (err) => reject(new Error(LOCATE_ERRORS[err.code] || LOCATE_ERRORS[2])),
+        { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }
+      );
+    });
+  },
+  // Keeps reading. Only ever started in "Always" mode. Returns a function that stops it.
+  follow(onFix) {
+    const source = this.source();
+    if (!source) return () => {};
+    const id = source.watchPosition(
+      (p) => onFix({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy }),
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 15000 }
+    );
+    return () => source.clearWatch(id);
+  },
+  async permission() {
+    try {
+      return (await navigator.permissions.query({ name: 'geolocation' })).state;
+    } catch {
+      return 'unknown';
+    }
+  },
+};
+
+// Runs a one-off location read from a button, and hands the result to `use`.
+async function locate(buttonEl, use) {
+  const label = buttonEl.textContent;
+  buttonEl.disabled = true;
+  buttonEl.textContent = 'Finding you…';
+  try {
+    const fix = await Locator.once();
+    use({ lat: fix.lat, lng: fix.lng });
+    if (fix.accuracy > 100) {
+      toast(`Your location is only accurate to about ${Math.round(fix.accuracy)} m here — move the pin if it's off.`);
+    }
+    return true;
+  } catch (err) {
+    toast(err.message);
+    return false;
+  } finally {
+    buttonEl.disabled = false;
+    buttonEl.textContent = label;
+  }
+}
+
+function renderLocationNotes() {
+  const supported = !!Locator.source();
+  const text = !supported
+    ? "This browser can't share its location, so place the pin by tapping the map."
+    : Locator.mode() === 'always'
+      ? 'Location access is set to Always.'
+      : 'Your location is read once, when you tap this — not followed.';
+  for (const note of document.querySelectorAll('.locate-note')) note.textContent = text;
+  for (const btn of document.querySelectorAll('button.locate')) btn.hidden = !supported;
+}
+
+async function renderLocationSettings() {
+  const mode = Locator.mode();
+  for (const radio of document.querySelectorAll('input[name=locationMode]')) radio.checked = radio.value === mode;
+  const state = await Locator.permission();
+  $('#location-status').textContent = {
+    granted: 'This browser currently lets SpotSwap read your location without asking each time.',
+    denied: 'This browser is blocking location for SpotSwap. Change that in the browser’s site settings to use the location buttons.',
+    prompt: 'This browser will ask you before SpotSwap can read your location.',
+    unknown: '',
+  }[state] || '';
+  renderLocationNotes();
+}
+
+for (const radio of document.querySelectorAll('input[name=locationMode]')) {
+  radio.addEventListener('change', async () => {
+    if (radio.value === 'always') {
+      // "Always" means nothing unless the browser agrees, so ask it now.
+      try {
+        await Locator.once();
+        Locator.setMode('always');
+        toast('Location is set to Always. It is only followed while you have a request open on your way somewhere.');
+      } catch (err) {
+        Locator.setMode('ask');
+        toast(err.message);
+      }
+    } else {
+      Locator.setMode('ask');
+    }
+    await renderLocationSettings();
+    syncLiveEta();
+  });
+}
+
+// In "Always" mode, while a request made on the way is open, follow the
+// device and tell the server how many minutes away it is. Only the number is
+// sent. Any other time, nothing is followed.
+function syncLiveEta() {
+  const request = appState.request;
+  const wanted = !!(me && Locator.mode() === 'always' && request && request.preArrival);
+  if (wanted && !stopEtaWatch) {
+    etaSent = { minutes: null, at: 0 };
+    stopEtaWatch = Locator.follow(onEtaFix);
+  } else if (!wanted && stopEtaWatch) {
+    stopEtaWatch();
+    stopEtaWatch = null;
+  }
+}
+
+function onEtaFix(fix) {
+  const request = appState.request;
+  if (!request || !request.preArrival) return;
+  const minutes = minutesAway(fix, request.center);
+  const now = Date.now();
+  if (now - etaSent.at < 4000) return; // at most every few seconds
+  if (minutes === etaSent.minutes && now - etaSent.at < 60000) return; // nothing new to say
+  etaSent = { minutes, at: now };
+  send('PUT', '/api/requests/eta', { arriveInMinutes: minutes }).then(refresh).catch(() => {});
 }
 
 // ---------- sign in ----------
@@ -358,74 +540,60 @@ $('#profile-form').addEventListener('submit', async (e) => {
 
 $('#btn-profile-cancel').addEventListener('click', route);
 
-// ---------- maps ----------
-
-function buildMaps() {
-  if (!config.grid || maps.area) return;
-  maps.area = new GridMap($('#area-map'), config.grid);
-  maps.announce = new GridMap($('#announce-map'), config.grid, { pinColor: '--accent' });
-  maps.request = new GridMap($('#request-map'), config.grid);
-  maps.connect = new GridMap($('#connect-map'), config.grid, { streetWidth: 0.3 });
-}
-
-// Turns a tap on a map into a street location and its block-level name.
-async function describe(raw) {
-  const query = new URLSearchParams({ x: raw.x.toFixed(2), y: raw.y.toFixed(2) });
-  return api(`/api/grid/describe?${query}`);
-}
-
-window.addEventListener('resize', () => {
-  const map = { area: maps.area, announce: maps.announce, request: maps.request, connect: maps.connect }[currentView];
-  if (map && !map.raf) map.draw();
-});
-
 // ---------- setup step 2: where you want to park ----------
 
-function radiusText(blocks) {
-  return `Within ${blocksText(blocks)} — about a ${blocks}-minute walk.`;
-}
-
-function drawArea() {
+function areaView() {
   const form = $('#area-form').elements;
   const any = form.anyDistance.checked;
-  maps.area.pin = ui.areaPin;
-  maps.area.radius = any ? Infinity : Number(form.radius.value);
-  maps.area.draw();
-  form.radius.disabled = any;
-  $('#area-radius-text').textContent = any
-    ? 'Any distance — you will be offered spots across the whole neighborhood.'
-    : radiusText(Number(form.radius.value));
-  $('#area-where').textContent = ui.areaPin ? `📍 ${ui.areaLabel}` : 'Tap the map to drop your pin.';
+  return {
+    pin: ui.areaPin,
+    draggable: true,
+    onPick: (position) => {
+      ui.areaPin = position;
+      drawArea(false);
+    },
+    radiusMeters: any || !ui.areaPin ? null : Number(form.radius.value) * config.metersPerBlock,
+  };
 }
 
-function openArea(editing) {
+function drawArea(reframe) {
+  const form = $('#area-form').elements;
+  const any = form.anyDistance.checked;
+  const blocks = Number(form.radius.value);
+  form.radius.disabled = any;
+  $('#area-radius-text').textContent = any
+    ? `Any distance — you'll be offered spots up to about ${config.horizonBlocks} blocks away.`
+    : `Within ${blocksText(blocks)} — about a ${blocks}-minute walk.`;
+  $('#area-where').textContent = ui.areaPin
+    ? '📍 Pin set. Drag it, or tap the map, to move it.'
+    : 'Tap the map to drop your pin, or use your current location.';
+  SpotMap.update(areaView(), { frame: reframe, animate: true });
+}
+
+async function openArea(editing) {
   const form = $('#area-form').elements;
   ui.areaPin = me.pin;
-  ui.areaLabel = me.pinLabel;
   form.radius.max = config.maxRadiusBlocks;
   form.radius.value = me.radiusBlocks;
   form.anyDistance.checked = me.anyDistance;
   $('#btn-area-cancel').hidden = !editing;
   show('area');
-  maps.area.onPick = async (raw) => {
-    try {
-      const { pos, label } = await describe(raw);
-      ui.areaPin = pos;
-      ui.areaLabel = label;
-      drawArea();
-    } catch (err) {
-      fail(err);
-    }
-  };
-  drawArea();
+  renderLocationNotes();
+  await SpotMap.show($('#area-map'), areaView());
+  drawArea(false);
 }
 
-$('#area-form').addEventListener('input', drawArea);
+$('#area-form').addEventListener('input', () => drawArea(true));
+
+$('#btn-area-locate').addEventListener('click', (e) => locate(e.currentTarget, (position) => {
+  ui.areaPin = position;
+  drawArea(true);
+}));
 
 $('#area-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!ui.areaPin) {
-    toast('Tap the map to drop your pin first.');
+    toast('Drop your pin first — tap the map, or use your current location.');
     return;
   }
   const form = e.target.elements;
@@ -446,10 +614,6 @@ $('#btn-area-cancel').addEventListener('click', route);
 
 // ---------- home: notices ----------
 
-function leavingSpotPhrase(n) {
-  return n.location ? `the spot on ${n.location}` : 'the spot';
-}
-
 // Words for the one thing that most recently happened to this person.
 function noticeText(n) {
   const next = n.rerouted === 'matched'
@@ -467,14 +631,14 @@ function noticeText(n) {
         return {
           tone: 'warn',
           title: `${n.buddy} couldn't get the spot`,
-          body: `${n.buddy} reported that ${leavingSpotPhrase(n)} was taken before they could park. No Kudos for this one.`,
+          body: `${n.buddy} reported that your spot was taken before they could park. No Kudos for this one.`,
         };
       }
       const who = { 'non-app': "a driver who isn't on SpotSwap", 'app-user': 'a different SpotSwap driver' }[n.reason] || 'someone else';
       return {
         tone: 'warn',
         title: 'Your spot was taken',
-        body: `${n.buddy} let us know that ${leavingSpotPhrase(n)} went to ${who}. No Kudos for this one. ${next}`,
+        body: `${n.buddy} let us know that the spot went to ${who}. No Kudos for this one. ${next}`,
       };
     }
     case 'swap-cancelled':
@@ -482,13 +646,13 @@ function noticeText(n) {
         return {
           tone: 'warn',
           title: `${n.buddy} cancelled`,
-          body: `Your spot on ${n.location} is on offer to other neighbors again.`,
+          body: 'Your spot is on offer to other neighbors again.',
         };
       }
       return {
         tone: 'warn',
         title: `${n.buddy} is no longer leaving`,
-        body: `${capitalize(leavingSpotPhrase(n))} isn't opening up after all. ${next}`,
+        body: `That spot isn't opening up after all. ${next}`,
       };
     case 'swap-timed-out':
       return {
@@ -659,9 +823,9 @@ function leaverCard(spot) {
     h('div', { class: 'car' }, spot.car, matched ? h('span', { class: 'badge claimed', text: 'matched' }) : null),
     h('div', { class: 'size', text: `Frees a ${sizeText(spot)}` }),
     h('div', { class: 'when', text: whenText(spot) }),
-    h('div', { class: 'loc', text: whereText(spot) }),
+    h('div', { class: 'loc', text: `📍 Where you marked it on the map${spot.note ? ` — ${spot.note}` : ''}` }),
     h('div', { class: 'buddy', text: matched
-      ? `🚗 ${spot.claimerName} ${kudos(spot.claimerKudos)} is your swap buddy — ${arrivalText(spot.claimerArriveAt)}`
+      ? `🚗 ${spot.claimerName} ${kudos(spot.claimerKudos)} is your swap buddy — ${arrivalText(spot.claimerArriveAt)}${spot.claimerLiveEta ? ', live' : ''}`
       : 'Waiting for a swap buddy…' })
   );
   if (ui.lostPanel === spot.id && matched) {
@@ -679,10 +843,13 @@ function leaverCard(spot) {
   return card;
 }
 
-// The spot you've been matched with.
+function searchedFrom(request) {
+  return request.usesSavedPin ? 'your pin' : 'where you searched';
+}
+
+// The spot you've been matched with. You get its exact place and the note.
 function takerCard(spot, request) {
-  const from = request.usesSavedPin ? 'your pin' : 'where you searched';
-  const distance = request.spotDistanceBlocks < 0.5 ? `right by ${from}` : `${blocksText(request.spotDistanceBlocks)} from ${from}`;
+  const distance = distanceText(request.spotDistanceBlocks, request.spotDirection, searchedFrom(request), false);
   const card = h('div', { class: `card mine${spot.mode === 'warming' ? ' warming' : ''}` },
     h('div', { class: 'eyebrow' }, "You're taking a spot",
       request.rerouted ? h('span', { class: 'badge', text: 'rerouted' }) : null),
@@ -690,13 +857,14 @@ function takerCard(spot, request) {
     h('div', { class: 'size', text: `${spot.ownerName} ${kudos(spot.ownerKudos)} · ${sizeText(spot)}` }),
     fitBadge(spot),
     h('div', { class: 'when', text: whenText(spot) }),
-    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+    h('div', { class: 'loc', text: `📍 ${capitalize(distance)}${spot.note ? ` — ${spot.note}` : ''}` })
   );
   if (ui.lostPanel === spot.id) {
     card.append(lostPanel(spot, 'taker'));
   } else {
     card.append(h('div', { class: 'card-actions' },
       button("✅ I'm parked", 'primary', () => completeSwap(spot)),
+      button('Show on map', '', () => openConnect({ intro: 'resume' })),
       button('It was taken', '', () => { ui.lostPanel = spot.id; renderApp(); }),
       button('Cancel', '', cancelRequest)));
   }
@@ -707,32 +875,37 @@ function queueText(request) {
   return request.queuePosition === 1 ? "You're first in line" : `You're #${request.queuePosition} in line`;
 }
 
+function arrivalNote(request) {
+  if (!request.preArrival) return '';
+  return ` Arriving around ${fmtTime(request.arriveAt)}${request.liveEta ? ', updated live from your location' : ''}.`;
+}
+
 // A request that hasn't been matched yet.
 function waitingCard(request) {
   const scheduled = request.status === 'scheduled';
+  const where = request.usesSavedPin ? 'near your pin' : 'near the place you chose';
   return h('div', { class: 'card mine' },
-    h('div', { class: 'eyebrow' }, scheduled ? 'Request scheduled' : 'Looking for a spot',
+    h('div', { class: 'eyebrow' }, scheduled ? 'Request on hold' : 'Looking for a spot',
       request.priority ? h('span', { class: 'badge', text: 'priority' }) : null),
     h('div', { class: 'when', text: scheduled
-      ? `We'll start looking at ${fmtTime(request.activeAt)}, for your arrival around ${fmtTime(request.arriveAt)}.`
-      : `${queueText(request)} near ${request.centerLabel}.` }),
+      ? `We'll start looking ${request.liveEta ? `once you're ${request.leadMinutes} minutes away` : `at ${fmtTime(request.activeAt)}`}.${arrivalNote(request)}`
+      : `${queueText(request)} ${where}.${arrivalNote(request)}` }),
     h('div', { class: 'card-actions' },
       button('See progress', 'primary', () => openConnect({ intro: 'resume' })),
       button('Cancel request', '', cancelRequest))
   );
 }
 
-// ---------- home: the list ----------
+// ---------- home: the list and its map ----------
 
 function feedCard(spot) {
   const matchedElsewhere = appState.request && appState.request.status === 'matched';
-  const distance = spot.distanceBlocks < 0.5 ? 'right by your pin' : `${blocksText(spot.distanceBlocks)} from your pin`;
-  const card = h('div', { class: `card${spot.mode === 'warming' ? ' warming' : ''}${spot.fit === 'too-big' ? ' dim' : ''}` },
+  const card = h('div', { class: `card${spot.mode === 'warming' ? ' warming' : ''}${spot.fit === 'too-big' ? ' dim' : ''}`, 'data-spot': spot.id },
     h('div', { class: 'car' }, spot.car, spot.status === 'claimed' ? h('span', { class: 'badge claimed', text: 'taken' }) : null),
     h('div', { class: 'size', text: `${spot.ownerName} ${kudos(spot.ownerKudos)} · ${sizeText(spot)}` }),
     fitBadge(spot),
     h('div', { class: 'when', text: whenText(spot) }),
-    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+    h('div', { class: 'loc', text: `📍 ${capitalize(distanceText(spot.distanceBlocks, spot.direction, 'your pin', true))}` })
   );
   if (spot.status !== 'claimed' && spot.fit !== 'too-big' && !matchedElsewhere) {
     card.append(h('div', { class: 'card-actions' }, button("🚗 I'll take it", 'primary', () => claimSpot(spot))));
@@ -748,6 +921,43 @@ function renderHeader() {
   parts.push(` · ${v.label} (${classLabel(v.sizeClass)}, ${ft(v.lengthM)}) · #${me.neighborhood}`);
   $('#me-label').replaceChildren(...parts);
   $('#btn-pro').textContent = me.pro ? 'Pro is on — turn off' : 'Try Pro';
+}
+
+// Tapping a spot on the map takes you to its card in the list.
+function showCardFor(spotId) {
+  const card = document.querySelector(`#spot-list [data-spot="${CSS.escape(spotId)}"]`);
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.add('flash');
+  setTimeout(() => card.classList.remove('flash'), 1600);
+}
+
+function renderHomeMap(visible, mine, matchedSpot) {
+  const view = {
+    pin: me.pin,
+    radiusMeters: me.anyDistance ? null : me.radiusBlocks * config.metersPerBlock,
+    spots: visible.map((s) => ({
+      id: s.id,
+      pos: s.pos,
+      approximate: s.approximate,
+      fit: s.fit,
+      taken: s.status === 'claimed',
+      label: `${s.car}, ${distanceText(s.distanceBlocks, s.direction, 'your pin', true)}`,
+    })),
+    onSpot: showCardFor,
+    target: matchedSpot ? matchedSpot.pos : null,
+    mine: mine ? mine.pos : null,
+    frame: me.anyDistance ? 'all' : null,
+  };
+  // Aim the map when it first appears and when the area changes; otherwise
+  // leave it wherever the person has moved it to.
+  const key = JSON.stringify([me.pin, me.radiusBlocks, me.anyDistance]);
+  if (key !== homeMapKey) {
+    homeMapKey = key;
+    SpotMap.show($('#home-map'), view);
+  } else {
+    SpotMap.update(view);
+  }
 }
 
 function renderApp() {
@@ -774,8 +984,8 @@ function renderApp() {
   $('#btn-announce').hidden = !!mine;
 
   $('#area-summary').textContent = me.anyDistance
-    ? `📍 Anywhere in the neighborhood — your pin is on ${me.pinLabel}`
-    : `📍 Within ${blocksText(me.radiusBlocks)} of ${me.pinLabel}`;
+    ? `📍 Any distance from your pin, up to about ${config.horizonBlocks} blocks`
+    : `📍 Within ${blocksText(me.radiusBlocks)} of your pin`;
   $('#any-distance').checked = me.anyDistance;
 
   const hideTooSmall = $('#hide-too-small').checked;
@@ -801,6 +1011,8 @@ function renderApp() {
   if (hiddenSmall) notes.push(`${count(hiddenSmall)} too small for your ${me.vehicle.make} ${me.vehicle.model}`);
   $('#hidden-note').hidden = !notes.length;
   $('#hidden-note').textContent = `Hidden: ${notes.join(', and ')}.`;
+
+  renderHomeMap(visible, mine, matchedSpot);
 }
 
 $('#hide-too-small').addEventListener('change', (e) => {
@@ -837,35 +1049,40 @@ for (const back of document.querySelectorAll('[data-back]')) {
 
 // ---------- leaving a spot ----------
 
-function drawAnnounce() {
-  maps.announce.pin = ui.announcePos;
-  maps.announce.draw();
-  $('#announce-where').textContent = `📍 ${ui.announceLabel}`;
+function announceView() {
+  return {
+    pin: ui.announcePos,
+    pinKind: 'car',
+    draggable: true,
+    onPick: (position) => {
+      ui.announcePos = position;
+      SpotMap.update(announceView());
+    },
+  };
 }
 
-function openAnnounce() {
+async function openAnnounce() {
   const form = $('#announce-form');
   form.reset();
   // Most people park near where they live, so start at the saved pin.
   ui.announcePos = me.pin;
-  ui.announceLabel = me.pinLabel;
   $('#warming-label').textContent = `🔥 I'm warming up — leaving in about ${config.gracePeriodMinutes} minutes`;
   $('#announce-time').hidden = true;
+  $('#announce-where').textContent = '📍 Drag the pin, or tap the map, to mark where the car is.';
   $('#announce-size').textContent =
     `Your ${me.vehicle.label} frees a ${classLabel(me.vehicle.sizeClass)} spot (about ${ft(me.vehicle.lengthM)}), so it will be offered to cars that size or smaller.`;
   show('announce');
-  maps.announce.onPick = async (raw) => {
-    try {
-      const { pos, label } = await describe(raw);
-      ui.announcePos = pos;
-      ui.announceLabel = label;
-      drawAnnounce();
-    } catch (err) {
-      fail(err);
-    }
-  };
-  drawAnnounce();
+  renderLocationNotes();
+  await SpotMap.show($('#announce-map'), announceView());
+  // With standing permission, there is no need to make them tap the button.
+  if (Locator.mode() === 'always' && currentView === 'announce') $('#btn-announce-locate').click();
 }
+
+$('#btn-announce-locate').addEventListener('click', (e) => locate(e.currentTarget, (position) => {
+  ui.announcePos = position;
+  SpotMap.update(announceView());
+  SpotMap.centerOn(position, 17);
+}));
 
 $('#announce-form').addEventListener('change', (e) => {
   const scheduled = e.currentTarget.elements.mode.value === 'scheduled';
@@ -890,7 +1107,7 @@ $('#announce-form').addEventListener('submit', async (e) => {
     await refresh();
     toast(spot.status === 'claimed'
       ? `${spot.claimerName} was already waiting and is on the way.`
-      : 'Announced. Neighbors who fit this spot can see it now.');
+      : 'Announced. Neighbors whose cars fit can see roughly where it is.');
   } catch (err) {
     fail(err);
   }
@@ -898,57 +1115,89 @@ $('#announce-form').addEventListener('submit', async (e) => {
 
 // ---------- requesting a spot ----------
 
-function drawRequest() {
+function requestCenter() {
+  const where = $('#request-form').elements.where.value;
+  return where === 'pin' ? me.pin : ui.requestCenter || me.pin;
+}
+
+function requestView() {
   const form = $('#request-form').elements;
   const elsewhere = form.where.value === 'other';
-  const center = elsewhere ? ui.requestCenter || me.pin : me.pin;
-  const label = elsewhere ? ui.requestLabel || me.pinLabel : me.pinLabel;
-  const any = form.anyDistance.checked;
+  return {
+    pin: requestCenter(),
+    draggable: elsewhere,
+    onPick: elsewhere ? (position) => {
+      ui.requestCenter = position;
+      drawRequest(false);
+    } : null,
+    radiusMeters: form.anyDistance.checked ? null : me.radiusBlocks * config.metersPerBlock,
+  };
+}
 
-  maps.request.pin = center;
-  maps.request.radius = any ? Infinity : me.radiusBlocks;
-  maps.request.onPick = elsewhere ? pickRequestCenter : null;
-  $('#request-map').classList.toggle('pickable', elsewhere);
-  maps.request.draw();
-
-  $('#request-pin-label').textContent = `Near my saved pin — ${me.pinLabel}`;
-  $('#request-where').textContent = any
-    ? `📍 Anywhere in the neighborhood, starting from ${label}`
-    : `📍 Within ${blocksText(me.radiusBlocks)} of ${label}`;
+function drawRequest(reframe) {
+  const form = $('#request-form').elements;
+  const place = { pin: 'your pin', here: 'where you are now', other: 'the place you picked' }[form.where.value];
+  $('#request-where').textContent = form.anyDistance.checked
+    ? `📍 Any distance from ${place}, up to about ${config.horizonBlocks} blocks`
+    : `📍 Within ${blocksText(me.radiusBlocks)} of ${place}`;
 
   const later = form.when.value === 'later';
   $('#prearrival').hidden = !(later && me.pro);
   $('#pro-upsell').hidden = !(later && !me.pro);
   $('#request-form').querySelector('button[type=submit]').disabled = later && !me.pro;
+  $('#eta-note').textContent = Locator.mode() === 'always'
+    ? 'Location access is Always, so this keeps updating from your location while the request and SpotSwap are both open.'
+    : 'Type it in, or estimate it once from where you are.';
+  SpotMap.update(requestView(), { frame: reframe, animate: true });
 }
 
-async function pickRequestCenter(raw) {
-  try {
-    const { pos, label } = await describe(raw);
-    ui.requestCenter = pos;
-    ui.requestLabel = label;
-    drawRequest();
-  } catch (err) {
-    fail(err);
-  }
-}
-
-function openRequest() {
+async function openRequest() {
   const form = $('#request-form');
   form.reset();
   ui.requestCenter = null;
-  ui.requestLabel = '';
   form.elements.anyDistance.checked = me.anyDistance;
-  form.elements.arriveIn.replaceChildren(...ARRIVE_OPTIONS.map((m) => new Option(`${m} minutes`, m, m === 15, m === 15)));
+  form.elements.arriveIn.max = config.maxArriveMinutes;
   form.elements.lead.replaceChildren(
     new Option('right away', 0),
     ...config.leadMinutesOptions.slice().sort((a, b) => b - a).map((m) => new Option(`when I'm ${m} minutes away`, m))
   );
   show('request');
-  drawRequest();
+  renderLocationNotes();
+  $('#request-form').elements.where.forEach((radio) => {
+    if (radio.value === 'here') radio.closest('label').hidden = !Locator.source();
+  });
+  await SpotMap.show($('#request-map'), requestView());
+  drawRequest(false);
 }
 
-$('#request-form').addEventListener('change', drawRequest);
+$('#request-form').addEventListener('change', async (e) => {
+  const form = e.currentTarget.elements;
+  if (e.target.name === 'where') {
+    if (form.where.value === 'here') {
+      // "Based on where I am": one reading, taken now.
+      try {
+        const fix = await Locator.once();
+        ui.requestCenter = { lat: fix.lat, lng: fix.lng };
+      } catch (err) {
+        form.where.value = 'pin';
+        toast(err.message);
+      }
+    } else if (form.where.value === 'other' && !ui.requestCenter) {
+      ui.requestCenter = me.pin;
+    }
+    drawRequest(true);
+    return;
+  }
+  drawRequest(e.target.name === 'anyDistance');
+});
+
+$('#btn-eta-estimate').addEventListener('click', async (e) => {
+  let from = null;
+  if (!await locate(e.currentTarget, (position) => { from = position; })) return;
+  const minutes = Math.max(1, minutesAway(from, requestCenter()));
+  $('#request-form').elements.arriveIn.value = minutes;
+  $('#eta-note').textContent = `About ${minutes} minute${minutes === 1 ? '' : 's'} from where you are now. That's an estimate — change it if you know better.`;
+});
 
 $('#btn-try-pro').addEventListener('click', () => setPro(true));
 
@@ -957,7 +1206,7 @@ async function setPro(on) {
     const { user } = await send('PUT', '/api/me/pro', { pro: on });
     me = user;
     renderHeader();
-    if (currentView === 'request') drawRequest();
+    if (currentView === 'request') drawRequest(false);
     toast(on ? 'Pro is on. Nothing is charged in this prototype.' : 'Pro is off.');
   } catch (err) {
     fail(err);
@@ -970,14 +1219,14 @@ $('#request-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const form = e.target.elements;
   const payload = { anyDistance: form.anyDistance.checked };
-  if (form.where.value === 'other' && ui.requestCenter) payload.center = ui.requestCenter;
+  if (form.where.value !== 'pin' && ui.requestCenter) payload.center = ui.requestCenter;
   if (form.when.value === 'later') {
     payload.arriveInMinutes = Number(form.arriveIn.value);
     payload.startWhenMinutesAway = Number(form.lead.value);
   }
 
   // Show the search while the request is being made, not after.
-  openConnect({ intro: 'looking', pending: true, center: payload.center || me.pin });
+  openConnect({ intro: 'looking', pending: true });
   try {
     await send('POST', '/api/requests', payload);
     await refresh();
@@ -986,7 +1235,8 @@ $('#request-form').addEventListener('submit', async (e) => {
   } catch (err) {
     ui.connect = null;
     show('request');
-    drawRequest();
+    await SpotMap.show($('#request-map'), requestView());
+    drawRequest(false);
     fail(err);
   }
 });
@@ -1000,34 +1250,26 @@ const LOOKING_LINES = [
 ];
 
 function closeConnect() {
-  const banner = ui.connect && ui.connect.noticeId;
+  const shownNotice = ui.connect && ui.connect.noticeId;
   ui.connect = null;
   show('app');
   // A notice that was shown on the connecting screen has been read.
-  if (banner && appState.notice && appState.notice.id === banner) dismissNotice();
+  if (shownNotice && appState.notice && appState.notice.id === shownNotice) dismissNotice();
   renderApp();
 }
 
 // intro: 'looking' for a new request, 'rerouting' after losing a spot,
 // 'resume' when coming back to a request already in progress.
-function openConnect({ intro, banner, pending, center, noticeId }) {
-  const request = appState.request;
+function openConnect({ intro, banner, pending, noticeId }) {
   ui.connect = {
     intro,
     banner: banner || null,
     noticeId: noticeId || null,
     pending: !!pending,
     revealAt: intro === 'resume' ? 0 : Date.now() + MIN_CONNECT_MS,
+    mapSpot: null, // which spot the real map is currently showing
   };
   show('connect');
-
-  const pin = center || (request && request.center) || me.pin;
-  const map = maps.connect;
-  map.setView(pin, CONNECT_SPAN);
-  map.pin = pin;
-  map.radius = null;
-  map.target = null;
-  map.startAmbient();
 
   // Re-render as the status lines change and when the minimum wait is over.
   for (let i = 1; i * 900 < MIN_CONNECT_MS; i++) connectTimers.push(setTimeout(renderConnect, i * 900));
@@ -1035,15 +1277,31 @@ function openConnect({ intro, banner, pending, center, noticeId }) {
   renderConnect();
 }
 
+// While searching: the illustration. Once matched: the real map.
+function showConnectStage(matchedSpot, request) {
+  $('#connect-searching').hidden = !!matchedSpot;
+  $('#connect-map').hidden = !matchedSpot;
+  if (!matchedSpot) {
+    ui.connect.mapSpot = null;
+    if (!animation) animation = new ConnectingAnimation($('#connect-anim'));
+    animation.start();
+    return;
+  }
+  animation?.stop();
+  if (ui.connect.mapSpot !== matchedSpot.id) {
+    ui.connect.mapSpot = matchedSpot.id;
+    SpotMap.show($('#connect-map'), { pin: request.center, target: matchedSpot.pos });
+  }
+}
+
 function connectedCard(spot, request) {
-  const from = request.usesSavedPin ? 'your pin' : 'where you searched';
-  const distance = request.spotDistanceBlocks < 0.5 ? `right by ${from}` : `${blocksText(request.spotDistanceBlocks)} from ${from}`;
+  const distance = distanceText(request.spotDistanceBlocks, request.spotDirection, searchedFrom(request), false);
   return h('div', { class: `card mine${spot.mode === 'warming' ? ' warming' : ''}` },
     h('div', { class: 'car' }, `Look for: ${spot.car}`),
     h('div', { class: 'size', text: sizeText(spot) }),
     fitBadge(spot),
     h('div', { class: 'when', text: whenText(spot) }),
-    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+    h('div', { class: 'loc', text: `📍 ${capitalize(distance)}${spot.note ? ` — ${spot.note}` : ''}` })
   );
 }
 
@@ -1051,7 +1309,6 @@ function renderConnect() {
   if (currentView !== 'connect' || !ui.connect) return;
   const state = ui.connect;
   const request = appState.request;
-  const map = maps.connect;
   const title = $('#connect-title');
   const sub = $('#connect-sub');
   const result = $('#connect-result');
@@ -1071,6 +1328,7 @@ function renderConnect() {
 
   const elapsed = MIN_CONNECT_MS - (state.revealAt - Date.now());
   if (state.pending || Date.now() < state.revealAt) {
+    showConnectStage(null, request);
     title.textContent = state.intro === 'rerouting' ? 'Finding you another spot…' : 'Finding you a spot…';
     sub.textContent = LOOKING_LINES[Math.min(LOOKING_LINES.length - 1, Math.max(0, Math.floor(elapsed / 900)))];
     actions.replaceChildren(state.pending ? '' : cancel);
@@ -1083,28 +1341,28 @@ function renderConnect() {
   }
 
   const spot = request.status === 'matched' ? appState.spots.find((s) => s.id === request.spotId) : null;
+  showConnectStage(spot, request);
   if (spot) {
-    if (!map.target || map.target.x !== spot.pos.x || map.target.y !== spot.pos.y) {
-      map.target = spot.pos;
-      map.flyToShow(map.pin, spot.pos, CONNECT_SPAN);
-    }
     title.textContent = request.rerouted ? 'Rerouted — you have a new spot' : 'Connected!';
-    sub.textContent = `Your swap buddy is ${spot.ownerName} ${kudos(spot.ownerKudos)}. Head over, and tap “I'm parked” once you're in.`;
+    sub.textContent = `Your swap buddy is ${spot.ownerName} ${kudos(spot.ownerKudos)}. The P marks exactly where the car is. Tap “I'm parked” once you're in.`;
     result.hidden = false;
     result.append(connectedCard(spot, request));
     actions.replaceChildren(button('Got it', 'primary', closeConnect));
     return;
   }
 
-  map.target = null;
   if (request.status === 'scheduled') {
-    title.textContent = `We'll start looking at ${fmtTime(request.activeAt)}`;
-    sub.textContent = `That is when you should be about ${Math.round((request.arriveAt - request.activeAt) / 60000)} minutes away. You don't need to keep this screen open.`;
+    const lead = request.leadMinutes;
+    title.textContent = request.liveEta ? `We'll start looking when you're ${lead} minutes away` : `We'll start looking at ${fmtTime(request.activeAt)}`;
+    sub.textContent = request.liveEta
+      ? `Right now you're about ${minutesUntil(request.arriveAt)} minutes away, going by your location. Keep SpotSwap open so that keeps updating — if you close it, we'll go by the last estimate.`
+      : `That is when you should be about ${lead} minutes away. You don't need to keep this screen open.`;
   } else {
+    const where = request.usesSavedPin ? 'near your pin' : 'near the place you chose';
     title.textContent = request.priority ? "You're next — priority" : queueText(request);
     sub.textContent = request.priority
       ? "Nothing that fits is open this minute. Because you lost a spot, you're ahead of everyone else for the next one."
-      : `Nothing that fits is open this minute near ${request.centerLabel}. We'll connect you the moment something is.`;
+      : `Nothing that fits is open this minute ${where}. We'll connect you the moment something is.`;
   }
   actions.replaceChildren(keepBrowsing, cancel);
 }
@@ -1123,11 +1381,12 @@ $('#btn-logout').addEventListener('click', async () => {
 });
 
 $('#btn-delete').addEventListener('click', async () => {
-  if (!confirm('Delete your account? This removes your profile, vehicle, Kudos and anything you have in progress. It cannot be undone.')) {
+  if (!confirm('Delete your account? This removes your profile, vehicle, pin, Kudos and anything you have in progress. It cannot be undone.')) {
     return;
   }
   try {
     await api('/api/me', { method: 'DELETE' });
+    Locator.setMode('ask'); // the account is gone, and so is what it allowed on this device
     signOutLocal();
     toast('Your account has been deleted.');
   } catch (err) {
@@ -1167,6 +1426,7 @@ async function loadState() {
     me = state.user;
     appState = state;
     renderHeader();
+    syncLiveEta();
     reactToNotice();
     renderCurrent();
   } catch (err) {
@@ -1219,6 +1479,7 @@ async function enterApp() {
   $('#grace-note').textContent =
     `"Warming up" gives you a ${config.gracePeriodMinutes}-minute window; announcements delete themselves when they expire.`;
   $('#hide-too-small').checked = localStorage.getItem(HIDE_KEY) !== '0';
+  renderLocationSettings();
   await refresh();
   if (!pollTimer) {
     connectStream();
@@ -1234,8 +1495,8 @@ async function boot() {
   } catch {
     /* defaults stand; the profile form still works without suggestions */
   }
+  SpotMap.init(config.map);
   renderCatalogLists();
-  buildMaps();
   if (token) {
     try {
       me = (await api('/api/me')).user;

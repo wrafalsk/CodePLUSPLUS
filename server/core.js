@@ -11,7 +11,7 @@
 // is the "taker", and a leaver and taker matched on one spot are a "swap".
 
 const vehicles = require('./vehicles');
-const grid = require('./grid');
+const geo = require('./geo');
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -31,6 +31,12 @@ const DEFAULT_CONFIG = {
   leadMinutesOptions: [10, 15, 20], // "start looking when I'm N minutes away"
   defaultRadiusBlocks: 4,
   maxRadiusBlocks: 10,
+  // "I don't mind walking" still has a limit, and nothing further away than
+  // this is treated as being in your area at all. 40 blocks is about 3 km.
+  horizonBlocks: 40,
+  // For estimating an arrival time from a distance: city driving covers
+  // roughly this much straight-line distance per minute, door to door.
+  etaMetersPerMinute: 270,
 
   // Sign-in. Together these bound guessing to
   // loginCodeMaxPerHour x loginCodeMaxAttempts tries per hour per email,
@@ -173,8 +179,7 @@ function createCore(deps, overrides) {
         name: '',
         neighborhood: '',
         vehicle: null,
-        pin: null, // where they want to park, on the neighborhood grid
-        pinLabel: '',
+        pin: null, // where they want to park: { lat, lng }
         radiusBlocks: config.defaultRadiusBlocks,
         anyDistance: false, // "I don't mind walking"
         pro: false,
@@ -248,10 +253,6 @@ function createCore(deps, overrides) {
 
     // A different car or neighborhood can invalidate a spot or a match.
     releaseUserState(user);
-    if (neighborhood !== user.neighborhood) {
-      user.pin = null; // the pin was a place on the old neighborhood's map
-      user.pinLabel = '';
-    }
     user.name = name;
     user.neighborhood = neighborhood;
     user.vehicle = vehicle;
@@ -262,13 +263,12 @@ function createCore(deps, overrides) {
   // matters to them at all.
   function updateArea(user, input) {
     if (!user.neighborhood) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
-    const pin = grid.snapToStreet(input && input.pin);
+    const pin = geo.normalizePosition(input && input.pin);
     const radius = Math.round(Number(input && input.radiusBlocks));
     if (!(radius >= 1 && radius <= config.maxRadiusBlocks)) {
       throw fail(400, `radius must be between 1 and ${config.maxRadiusBlocks} blocks`);
     }
     user.pin = pin;
-    user.pinLabel = grid.labelFor(pin);
     user.radiusBlocks = radius;
     user.anyDistance = !!(input && input.anyDistance);
 
@@ -276,7 +276,6 @@ function createCore(deps, overrides) {
     const request = requestOf(user.id);
     if (request && request.usesSavedPin && request.status !== 'matched') {
       request.center = pin;
-      request.centerLabel = user.pinLabel;
       request.radiusBlocks = user.anyDistance ? null : radius;
       runMatching(user.neighborhood);
     }
@@ -318,8 +317,9 @@ function createCore(deps, overrides) {
     const { fit } = vehicles.fitFor(spot.vehicleLengthM, taker.vehicle.lengthM);
     if (fit === 'too-big') return null;
 
-    const distance = grid.blocksBetween(request.center, spot.pos);
-    if (request.radiusBlocks !== null && distance > request.radiusBlocks) return null;
+    const distance = geo.blocksBetween(request.center, spot.pos);
+    const reach = request.radiusBlocks === null ? config.horizonBlocks : request.radiusBlocks;
+    if (distance > reach) return null;
 
     // Positive: the taker waits for the car to leave. Negative: the spot sits
     // empty until the taker arrives, where anyone could take it.
@@ -351,8 +351,8 @@ function createCore(deps, overrides) {
     logSpot('claimed', spot, {
       via, // request | manual
       rerouted: request.rerouted,
-      distanceBlocks: grid.blocksBetween(request.center, spot.pos),
-      preArrival: request.arriveAt - request.createdAt >= MINUTE,
+      distanceBlocks: geo.blocksBetween(request.center, spot.pos),
+      preArrival: request.preArrival,
     });
   }
 
@@ -383,7 +383,7 @@ function createCore(deps, overrides) {
     requireProfile(user);
     const { mode, leavingAt, pos, note } = input || {};
     const t = now();
-    const where = grid.snapToStreet(pos);
+    const where = geo.normalizePosition(pos);
 
     let leaving, expires;
     if (mode === 'warming') {
@@ -411,8 +411,7 @@ function createCore(deps, overrides) {
       vehicleLengthM: user.vehicle.lengthM,
       sizeClass: user.vehicle.sizeClass,
       ownerName: user.name,
-      pos: where,
-      locationLabel: grid.labelFor(where), // block-level, derived from the pin
+      pos: where, // exact; neighbors outside the swap only ever see it coarsened
       note: String(note || '').trim().slice(0, 80),
       mode: mode === 'warming' ? 'warming' : 'scheduled',
       leavingAt: leaving,
@@ -453,7 +452,7 @@ function createCore(deps, overrides) {
       rerouted = request.status === 'matched' ? 'matched' : 'queued';
     }
 
-    const about = { by, reason: reason || null, location: spot.locationLabel };
+    const about = { by, reason: reason || null };
     if (taker && taker.id !== actorId) {
       setNotice(taker, noticeKind, Object.assign({ role: 'taker', buddy: leaver ? leaver.name : '', rerouted }, about));
     }
@@ -529,18 +528,20 @@ function createCore(deps, overrides) {
 
   // ---------- requests (the taker's side) ----------
 
-  function newRequest(user, { center, usesSavedPin, radiusBlocks, arriveAt, activeAt }) {
+  function newRequest(user, { center, usesSavedPin, radiusBlocks, arriveAt, activeAt, leadMinutes }) {
     const t = now();
     const request = {
       id: deps.randomId(),
       userId: user.id,
       neighborhood: user.neighborhood,
-      center,
-      centerLabel: grid.labelFor(center),
+      center, // { lat, lng } to search around; never shown to anyone else
       usesSavedPin,
-      radiusBlocks, // null means any distance
+      radiusBlocks, // null means "I don't mind walking"
       arriveAt, // when the taker expects to be there
       activeAt, // when matching may begin (later than now for a delayed pre-arrival)
+      preArrival: arriveAt - t >= MINUTE, // asked for before arriving
+      leadMinutes: leadMinutes || 0, // "start looking when I'm this close", or 0
+      liveEta: false, // true once the taker's device has reported how far away it is
       createdAt: t,
       expiresAt: Math.max(arriveAt, t) + config.requestTtlMinutes * MINUTE,
       priority: 0, // 1 after losing a spot through no fault of their own
@@ -562,7 +563,7 @@ function createCore(deps, overrides) {
     if (requestOf(user.id)) throw fail(409, 'you already have a request in progress', 'REQUEST_EXISTS');
 
     const usesSavedPin = !input.center;
-    const center = usesSavedPin ? user.pin : grid.snapToStreet(input.center);
+    const center = usesSavedPin ? user.pin : geo.normalizePosition(input.center);
     const anyDistance = input.anyDistance === undefined ? user.anyDistance : !!input.anyDistance;
 
     const arriveIn = Number(input.arriveInMinutes) || 0;
@@ -585,6 +586,7 @@ function createCore(deps, overrides) {
       radiusBlocks: anyDistance ? null : user.radiusBlocks,
       arriveAt,
       activeAt: lead && arriveIn > lead ? arriveAt - lead * MINUTE : t,
+      leadMinutes: lead,
     });
     deps.log({
       event: 'request-created',
@@ -648,7 +650,7 @@ function createCore(deps, overrides) {
       const leaver = S().users[spot.userId];
       if (leaver) {
         setNotice(leaver, 'swap-cancelled', {
-          role: 'leaver', by: 'taker', reason: null, location: spot.locationLabel, buddy: user.name, rerouted: null,
+          role: 'leaver', by: 'taker', reason: null, buddy: user.name, rerouted: null,
         });
       }
       runMatching(spot.neighborhood);
@@ -660,6 +662,37 @@ function createCore(deps, overrides) {
     const request = requestOf(user.id);
     if (request) dropRequest(request, user);
     return { cancelled: !!request };
+  }
+
+  // The taker's device says how far away it now is. Only the number of
+  // minutes reaches the server: the device works it out from its own location
+  // and its position is never sent. This is what makes "start looking when
+  // I'm 15 minutes away" real rather than a timer.
+  function updateRequestEta(user, input) {
+    const request = requestOf(user.id);
+    if (!request) throw fail(404, 'you have no request in progress');
+    if (!request.preArrival) {
+      throw fail(409, 'only a request made before arriving has an arrival time to update', 'NOT_PRE_ARRIVAL');
+    }
+    const minutes = Number(input && input.arriveInMinutes);
+    if (!Number.isFinite(minutes) || minutes < 0 || minutes > config.maxArriveMinutes) {
+      throw fail(400, `arrival must be within ${config.maxArriveMinutes} minutes`);
+    }
+
+    const t = now();
+    request.arriveAt = t + Math.round(minutes) * MINUTE;
+    request.liveEta = true;
+    request.expiresAt = Math.max(request.expiresAt, request.arriveAt + config.requestTtlMinutes * MINUTE);
+    // A request being held starts looking once the taker is close enough.
+    // Once it has started, it keeps its place in line whatever happens next.
+    if (request.status === 'scheduled') {
+      const lead = request.leadMinutes;
+      request.activeAt = lead && minutes > lead ? request.arriveAt - lead * MINUTE : t;
+      if (request.activeAt <= t) request.status = 'searching';
+    }
+    if (request.status === 'searching') runMatching(request.neighborhood);
+    touch(request.neighborhood); // the leaver's "about N minutes away" moves too
+    return request;
   }
 
   // ---------- time passing ----------
@@ -744,7 +777,6 @@ function createCore(deps, overrides) {
       neighborhood: user.neighborhood,
       vehicle: user.vehicle,
       pin: user.pin,
-      pinLabel: user.pinLabel,
       radiusBlocks: user.radiusBlocks,
       anyDistance: user.anyDistance,
       pro: !!user.pro,
@@ -753,14 +785,20 @@ function createCore(deps, overrides) {
     };
   }
 
-  // What neighbors see about a spot, plus how it suits the viewer. Who has
-  // taken a spot is only the business of the two people in that swap.
+  // What neighbors see about a spot, plus how it suits the viewer.
+  //
+  // Only the two people in a swap get the exact position of the car, and only
+  // they are told who is taking it. Everyone else is given the position to
+  // about a block — and the distance and direction they see are worked out
+  // from that same coarse position, so nothing more precise leaks through them.
   function spotView(spot, viewer) {
     const mine = spot.userId === viewer.id;
     const takenByViewer = spot.claimedBy === viewer.id;
+    const exact = mine || takenByViewer;
     const owner = S().users[spot.userId];
     const fit = mine || !viewer.vehicle ? null : vehicles.fitFor(spot.vehicleLengthM, viewer.vehicle.lengthM);
-    const distance = viewer.pin ? grid.blocksBetween(viewer.pin, spot.pos) : null;
+    const pos = exact ? spot.pos : geo.coarsen(spot.pos);
+    const distance = viewer.pin ? geo.blocksBetween(viewer.pin, pos) : null;
     const view = {
       id: spot.id,
       car: spot.car,
@@ -768,9 +806,10 @@ function createCore(deps, overrides) {
       vehicleLengthM: spot.vehicleLengthM,
       ownerName: spot.ownerName,
       ownerKudos: owner ? owner.kudos || 0 : 0,
-      pos: spot.pos,
-      locationLabel: spot.locationLabel,
-      note: spot.note,
+      pos,
+      approximate: !exact,
+      // The note can say exactly where the car is, so it goes with the exact position.
+      note: exact ? spot.note : '',
       mode: spot.mode,
       leavingAt: spot.leavingAt,
       expiresAt: spot.expiresAt,
@@ -781,6 +820,7 @@ function createCore(deps, overrides) {
       fit: fit ? fit.fit : null,
       extraM: fit ? fit.extraM : null,
       distanceBlocks: distance, // from the viewer's saved pin
+      direction: distance !== null && distance >= 0.5 ? geo.directionFrom(viewer.pin, pos) : null,
       inRange: distance === null || distance <= viewer.radiusBlocks,
     };
     if (mine && spot.claimedBy) {
@@ -789,6 +829,7 @@ function createCore(deps, overrides) {
       const request = requestOf(spot.claimedBy);
       view.claimerKudos = taker ? taker.kudos || 0 : 0;
       view.claimerArriveAt = request ? request.arriveAt : null;
+      view.claimerLiveEta = !!(request && request.liveEta);
     }
     return view;
   }
@@ -798,19 +839,22 @@ function createCore(deps, overrides) {
       id: request.id,
       status: request.status,
       center: request.center,
-      centerLabel: request.centerLabel,
       usesSavedPin: request.usesSavedPin,
       radiusBlocks: request.radiusBlocks,
       arriveAt: request.arriveAt,
       activeAt: request.activeAt,
       createdAt: request.createdAt,
       expiresAt: request.expiresAt,
+      preArrival: request.preArrival,
+      leadMinutes: request.leadMinutes,
+      liveEta: request.liveEta,
       priority: request.priority > 0,
       rerouted: request.rerouted,
       spotId: request.spotId,
       queuePosition: null,
       queueLength: null,
       spotDistanceBlocks: null, // from the place this request searched around
+      spotDirection: null,
     };
     if (request.status === 'searching') {
       const queue = queueFor(request.neighborhood);
@@ -818,14 +862,24 @@ function createCore(deps, overrides) {
       view.queueLength = queue.length;
     }
     const spot = request.spotId ? S().spots[request.spotId] : null;
-    if (spot) view.spotDistanceBlocks = grid.blocksBetween(request.center, spot.pos);
+    if (spot) {
+      view.spotDistanceBlocks = geo.blocksBetween(request.center, spot.pos);
+      view.spotDirection = view.spotDistanceBlocks >= 0.5 ? geo.directionFrom(request.center, spot.pos) : null;
+    }
     return view;
   }
 
   // Everything one user's screen needs, in one read.
   function stateFor(user) {
+    // A neighborhood code is only a name, so two places could share one. What
+    // counts as "near you" is therefore also bounded by real distance.
+    const nearby = (s) =>
+      s.userId === user.id ||
+      s.claimedBy === user.id ||
+      !user.pin ||
+      geo.blocksBetween(user.pin, s.pos) <= config.horizonBlocks;
     const spots = !user.neighborhood ? [] : Object.values(S().spots)
-      .filter((s) => s.neighborhood === user.neighborhood)
+      .filter((s) => s.neighborhood === user.neighborhood && nearby(s))
       .sort((a, b) => a.leavingAt - b.leavingAt)
       .map((s) => spotView(s, user));
     const request = requestOf(user.id);
@@ -857,6 +911,7 @@ function createCore(deps, overrides) {
     createRequest,
     claimAnnouncement,
     cancelRequest,
+    updateRequestEta,
     runMatching,
     sweep,
     selfView,

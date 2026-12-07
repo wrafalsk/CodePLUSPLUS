@@ -7,8 +7,15 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const { createCore } = require('../server/core');
+const geo = require('../server/geo');
 
 const MIN = 60 * 1000;
+
+// Somewhere real to stand: positions in these tests are given as blocks east
+// and north of this point, so the distances are easy to read.
+const HERE = { lat: 40.7484, lng: -73.9857 };
+const at = (blocksEast, blocksNorth) =>
+  geo.offset(HERE, blocksEast * geo.METERS_PER_BLOCK, blocksNorth * geo.METERS_PER_BLOCK);
 
 function harness(overrides) {
   const clock = { t: Date.UTC(2026, 0, 1, 12, 0, 0) };
@@ -34,7 +41,7 @@ function harness(overrides) {
     }
   };
 
-  function person(name, { make = 'Honda', model = 'Civic', pin = { x: 5, y: 5 }, radius = 4, anyDistance = false, pro = false, neighborhood = 'hood' } = {}) {
+  function person(name, { make = 'Honda', model = 'Civic', pin = at(0, 0), radius = 4, anyDistance = false, pro = false, neighborhood = 'hood' } = {}) {
     const email = `${name.toLowerCase()}@example.com`;
     const { code } = core.requestLoginCode(email);
     const { user } = core.verifyLoginCode(email, code);
@@ -44,8 +51,8 @@ function harness(overrides) {
     return user;
   }
 
-  const warming = (leaver, pos = { x: 5, y: 5 }) => core.createAnnouncement(leaver, { mode: 'warming', pos });
-  const leavingIn = (leaver, minutes, pos = { x: 5, y: 5 }) =>
+  const warming = (leaver, pos = at(0, 0)) => core.createAnnouncement(leaver, { mode: 'warming', pos });
+  const leavingIn = (leaver, minutes, pos = at(0, 0)) =>
     core.createAnnouncement(leaver, { mode: 'scheduled', leavingAt: clock.t + minutes * MIN, pos });
   const request = (user) => core.stateFor(user).request;
 
@@ -54,15 +61,16 @@ function harness(overrides) {
 
 // ---------- announcing ----------
 
-test('an announcement carries its size and a block-level location from the pin', () => {
+test('an announcement carries its size, where the car is, and an optional note', () => {
   const h = harness();
   const leaver = h.person('Lee', { make: 'Honda', model: 'Fit' });
-  const spot = h.core.createAnnouncement(leaver, { mode: 'warming', pos: { x: 3.4, y: 5.1 }, note: '  by the hydrant ' });
+  const spot = h.core.createAnnouncement(leaver, {
+    mode: 'warming', pos: { lat: '40.748441234', lng: -73.985664321 }, note: '  by the hydrant ',
+  });
 
   assert.strictEqual(spot.sizeClass, 'compact');
   assert.strictEqual(spot.vehicleLengthM, 4.1);
-  assert.deepStrictEqual(spot.pos, { x: 3.4, y: 5 });
-  assert.strictEqual(spot.locationLabel, '6th St between Elm & Fir Ave');
+  assert.deepStrictEqual(spot.pos, { lat: 40.74844, lng: -73.98566 }, 'kept to about a meter');
   assert.strictEqual(spot.note, 'by the hydrant');
   assert.strictEqual(spot.leavingAt, h.clock.t + 15 * MIN, 'warming up means leaving at the end of the grace period');
   assert.strictEqual(spot.expiresAt, spot.leavingAt);
@@ -85,7 +93,7 @@ test('an unclaimed spot disappears when its time is up; a refused replacement le
   assert.throws(() => h.core.createAnnouncement(leaver, { mode: 'warming' }), /pick a location/);
   assert.ok(h.core.state.spots[first.id], 'still announced');
 
-  const second = h.warming(leaver, { x: 2, y: 2 });
+  const second = h.warming(leaver, at(2, 2));
   assert.deepStrictEqual(Object.keys(h.core.state.spots), [second.id], 'one announcement per person');
 
   h.advance(15);
@@ -98,8 +106,8 @@ test('an unclaimed spot disappears when its time is up; a refused replacement le
 test('a request is connected to an open spot that fits, is close enough, and is leaving at the right time', () => {
   const h = harness();
   const leaver = h.person('Lee', { make: 'Honda', model: 'Civic' });
-  const taker = h.person('Tess', { make: 'Honda', model: 'Fit', pin: { x: 5, y: 6 } });
-  const spot = h.warming(leaver, { x: 5, y: 5 });
+  const taker = h.person('Tess', { make: 'Honda', model: 'Fit', pin: at(0, 1) });
+  const spot = h.warming(leaver, at(0, 0));
 
   h.core.createRequest(taker, {});
   const req = h.request(taker);
@@ -141,9 +149,9 @@ test('a spot that is too small for the vehicle is never matched', () => {
 test('the saved radius limits matches, unless the person does not mind walking', () => {
   const h = harness();
   const leaver = h.person('Lee');
-  const near = h.person('Nia', { pin: { x: 9, y: 9 }, radius: 4 });
-  const walker = h.person('Wes', { pin: { x: 9, y: 9 }, radius: 4, anyDistance: true });
-  h.warming(leaver, { x: 1, y: 1 }); // 16 blocks from both
+  const near = h.person('Nia', { pin: at(16, 0), radius: 4 });
+  const walker = h.person('Wes', { pin: at(16, 0), radius: 4, anyDistance: true });
+  h.warming(leaver, at(0, 0)); // 16 blocks from both
 
   h.core.createRequest(near, {});
   assert.strictEqual(h.request(near).status, 'searching', '16 blocks is outside a 4-block radius');
@@ -158,8 +166,8 @@ test('the saved radius limits matches, unless the person does not mind walking',
 test('"I don\'t mind walking" can be chosen for a single request', () => {
   const h = harness();
   const leaver = h.person('Lee');
-  const taker = h.person('Tess', { pin: { x: 9, y: 9 }, radius: 2 });
-  h.warming(leaver, { x: 1, y: 1 });
+  const taker = h.person('Tess', { pin: at(16, 0), radius: 2 });
+  h.warming(leaver, at(0, 0));
   h.core.createRequest(taker, { anyDistance: true });
   assert.strictEqual(h.request(taker).status, 'matched');
   assert.strictEqual(taker.anyDistance, false, 'the saved setting is unchanged');
@@ -168,14 +176,16 @@ test('"I don\'t mind walking" can be chosen for a single request', () => {
 test('a request can search around a one-off place instead of the saved pin', () => {
   const h = harness();
   const leaver = h.person('Lee');
-  const taker = h.person('Tess', { pin: { x: 9, y: 9 }, radius: 2 });
-  h.warming(leaver, { x: 1, y: 1 });
-  h.core.createRequest(taker, { center: { x: 1.2, y: 2 } });
+  const taker = h.person('Tess', { pin: at(16, 0), radius: 2 });
+  h.warming(leaver, at(0, 0));
+  h.core.createRequest(taker, { center: at(0, 1.2) });
   const req = h.request(taker);
   assert.strictEqual(req.status, 'matched');
   assert.strictEqual(req.usesSavedPin, false);
-  assert.strictEqual(req.centerLabel, '3rd St between Birch & Cedar Ave');
+  assert.deepStrictEqual(req.center, at(0, 1.2));
   assert.strictEqual(req.spotDistanceBlocks, 1.2, 'measured from where this request searched');
+  assert.strictEqual(req.spotDirection, 'south');
+  assert.deepStrictEqual(taker.pin, at(16, 0), 'the saved pin is untouched');
 });
 
 test('timing: no long waits, and no spot left sitting empty', () => {
@@ -204,17 +214,17 @@ test('a longer grace period stays matchable from the moment someone starts warmi
 
 test('the nearest suitable spot wins, and a comfortable fit beats a tight one', () => {
   const h = harness();
-  const taker = h.person('Tess', { make: 'Volkswagen', model: 'Golf', pin: { x: 5, y: 5 }, radius: 10 });
-  const far = h.warming(h.person('Far', { make: 'Honda', model: 'Civic' }), { x: 5, y: 9 });
-  const near = h.warming(h.person('Near', { make: 'Honda', model: 'Civic' }), { x: 5, y: 6 });
+  const taker = h.person('Tess', { make: 'Volkswagen', model: 'Golf', radius: 10 });
+  const far = h.warming(h.person('Far', { make: 'Honda', model: 'Civic' }), at(0, 4));
+  const near = h.warming(h.person('Near', { make: 'Honda', model: 'Civic' }), at(0, 1));
   h.core.createRequest(taker, {});
   assert.strictEqual(h.request(taker).spotId, near.id);
   assert.strictEqual(far.claimedBy, null);
 
   const h2 = harness();
-  const taker2 = h2.person('Tess', { make: 'Volkswagen', model: 'Golf', pin: { x: 5, y: 5 }, radius: 10 });
-  const tight = h2.warming(h2.person('Tight', { make: 'Honda', model: 'Fit' }), { x: 5, y: 6 }); // 1 block, tight
-  const roomy = h2.warming(h2.person('Roomy', { make: 'Honda', model: 'Civic' }), { x: 5, y: 7 }); // 2 blocks, fits
+  const taker2 = h2.person('Tess', { make: 'Volkswagen', model: 'Golf', radius: 10 });
+  const tight = h2.warming(h2.person('Tight', { make: 'Honda', model: 'Fit' }), at(0, 1)); // 1 block, tight
+  const roomy = h2.warming(h2.person('Roomy', { make: 'Honda', model: 'Civic' }), at(0, 2)); // 2 blocks, fits
   h2.core.createRequest(taker2, {});
   assert.strictEqual(h2.request(taker2).spotId, roomy.id, 'one more block is worth a spot that fits properly');
   assert.strictEqual(tight.claimedBy, null);
@@ -362,8 +372,8 @@ test('spot taken by someone else: the taker is routed straight to the next spot 
   const tess = h.person('Tess', { radius: 10 });
   const lee = h.person('Lee');
   const lou = h.person('Lou');
-  const nearSpot = h.warming(lee, { x: 5, y: 6 });
-  const nextSpot = h.warming(lou, { x: 5, y: 8 });
+  const nearSpot = h.warming(lee, at(0, 1));
+  const nextSpot = h.warming(lou, at(0, 3));
 
   h.core.createRequest(tess, {});
   assert.strictEqual(h.request(tess).spotId, nearSpot.id);
@@ -527,6 +537,105 @@ test('a short pre-arrival with a longer lead simply starts right away', () => {
   assert.strictEqual(h.request(pro).status, 'searching');
 });
 
+// ---------- real distances ----------
+
+test('"I don\'t mind walking" still has an edge: nothing beyond the horizon is in your area', () => {
+  const h = harness();
+  const walker = h.person('Wes', { anyDistance: true });
+  const beyond = h.warming(h.person('Far'), at(50, 0)); // 50 blocks is about 4 km
+  const within = h.warming(h.person('Near'), at(30, 0));
+
+  h.core.createRequest(walker, {});
+  assert.strictEqual(h.request(walker).spotId, within.id);
+  assert.strictEqual(beyond.claimedBy, null);
+
+  const listed = h.core.stateFor(h.person('Looker', { anyDistance: true })).spots;
+  assert.strictEqual(listed.length, 1, 'the spot past the horizon is not listed at all');
+});
+
+test('two places that happen to share a neighborhood name do not see each other', () => {
+  const h = harness();
+  const newYorker = h.person('Bo', { pin: HERE });
+  const inOslo = h.person('Ola', { pin: { lat: 59.9139, lng: 10.7522 }, anyDistance: true });
+  h.warming(newYorker, HERE);
+
+  h.core.createRequest(inOslo, {});
+  assert.strictEqual(h.request(inOslo).status, 'searching');
+  assert.strictEqual(h.core.stateFor(inOslo).spots.length, 0);
+});
+
+// ---------- live arrival times ("always" location) ----------
+
+test('a device can report how far away it is, and that is what starts a held request', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const pro = h.person('Pru', { pro: true });
+  const spot = h.leavingIn(lee, 45);
+  h.core.createRequest(pro, { arriveInMinutes: 45, startWhenMinutesAway: 15 });
+  assert.strictEqual(h.request(pro).status, 'scheduled');
+  assert.strictEqual(h.request(pro).liveEta, false);
+
+  // Traffic. Ten minutes on, the device still makes it 40 minutes.
+  h.advance(10);
+  h.core.updateRequestEta(pro, { arriveInMinutes: 40 });
+  let req = h.request(pro);
+  assert.strictEqual(req.status, 'scheduled');
+  assert.strictEqual(req.arriveAt, h.clock.t + 40 * MIN);
+  assert.strictEqual(req.activeAt, req.arriveAt - 15 * MIN);
+  assert.strictEqual(req.liveEta, true);
+
+  // By the clock alone it would have started looking by now. Going by the
+  // measured distance, it hasn't.
+  h.advance(22);
+  assert.strictEqual(h.request(pro).status, 'scheduled');
+
+  // Then the device reports 14 minutes: inside the 15 it asked for.
+  h.core.updateRequestEta(pro, { arriveInMinutes: 14 });
+  req = h.request(pro);
+  assert.strictEqual(req.status, 'matched', 'it starts looking at once, and the timing suits');
+  assert.strictEqual(req.spotId, spot.id);
+
+  // The leaver's "about N minutes away" follows the taker in.
+  let mine = h.core.stateFor(lee).spots[0];
+  assert.strictEqual(mine.claimerArriveAt, h.clock.t + 14 * MIN);
+  assert.strictEqual(mine.claimerLiveEta, true);
+  h.core.updateRequestEta(pro, { arriveInMinutes: 9 });
+  mine = h.core.stateFor(lee).spots[0];
+  assert.strictEqual(mine.claimerArriveAt, h.clock.t + 9 * MIN);
+});
+
+test('once a request has started looking, a longer estimate does not take it out of line', () => {
+  const h = harness();
+  const pro = h.person('Pru', { pro: true });
+  h.core.createRequest(pro, { arriveInMinutes: 20, startWhenMinutesAway: 15 });
+  assert.strictEqual(h.request(pro).status, 'scheduled');
+
+  h.core.updateRequestEta(pro, { arriveInMinutes: 12 });
+  assert.strictEqual(h.request(pro).status, 'searching');
+  h.core.updateRequestEta(pro, { arriveInMinutes: 25 }); // a wrong turn
+  assert.strictEqual(h.request(pro).status, 'searching');
+  assert.strictEqual(h.request(pro).queuePosition, 1);
+});
+
+test('arrival times can only be updated on a request made before arriving', () => {
+  const h = harness();
+  const pro = h.person('Pru', { pro: true });
+  assert.throws(() => h.core.updateRequestEta(pro, { arriveInMinutes: 10 }), (err) => err.status === 404);
+
+  h.core.createRequest(pro, {}); // "I'm here now"
+  assert.throws(
+    () => h.core.updateRequestEta(pro, { arriveInMinutes: 10 }),
+    (err) => err.status === 409 && err.code === 'NOT_PRE_ARRIVAL',
+    'otherwise it would be a way to request ahead without asking to'
+  );
+
+  const ahead = h.person('Ada', { pro: true });
+  h.core.createRequest(ahead, { arriveInMinutes: 30 });
+  for (const bad of [-1, 500, 'soon', undefined]) {
+    assert.throws(() => h.core.updateRequestEta(ahead, { arriveInMinutes: bad }), (err) => err.status === 400, String(bad));
+  }
+});
+
 // ---------- time running out ----------
 
 test('a matched swap that nobody confirms times out: no Kudos, both are told', () => {
@@ -567,12 +676,12 @@ test('a request that never finds a spot expires and says so', () => {
 
 test('moving the saved pin moves a waiting search with it', () => {
   const h = harness();
-  const tess = h.person('Tess', { pin: { x: 9, y: 9 }, radius: 2 });
-  const spot = h.warming(h.person('Lee'), { x: 1, y: 1 });
+  const tess = h.person('Tess', { pin: at(16, 0), radius: 2 });
+  const spot = h.warming(h.person('Lee'), at(0, 0));
   h.core.createRequest(tess, {});
   assert.strictEqual(h.request(tess).status, 'searching');
 
-  h.core.updateArea(tess, { pin: { x: 1, y: 2 }, radiusBlocks: 2, anyDistance: false });
+  h.core.updateArea(tess, { pin: at(0, 1), radiusBlocks: 2, anyDistance: false });
   assert.strictEqual(h.request(tess).status, 'matched');
   assert.strictEqual(spot.claimedBy, tess.id);
 });
@@ -584,7 +693,7 @@ test('changing vehicle withdraws your announcement and your match', () => {
   const theirs = h.warming(lee);
   h.core.createRequest(mover, {});
   assert.strictEqual(theirs.claimedBy, mover.id);
-  h.warming(mover, { x: 2, y: 2 });
+  h.warming(mover, at(2, 2));
 
   h.core.updateProfile(mover, { name: 'Mo', neighborhood: 'hood', vehicle: { make: 'Ford', model: 'F-150' } });
 
@@ -624,12 +733,13 @@ test('neighborhoods are separate worlds', () => {
 
 test('each side sees what they need about the other, and nothing private', () => {
   const h = harness();
-  const lee = h.person('Lee', { pin: { x: 2, y: 3 } });
-  const tess = h.person('Tess', { pin: { x: 5, y: 6 }, radius: 3 });
+  const lee = h.person('Lee', { pin: at(-3, -2) });
+  const tess = h.person('Tess', { pin: at(0, 1), radius: 3 });
   lee.kudos = 7;
   tess.kudos = 2;
   h.core.setPro(tess, true);
-  h.warming(lee, { x: 5, y: 5 });
+  const carIsAt = geo.offset(HERE, 37, 53); // not on any round number
+  const spot = h.core.createAnnouncement(lee, { mode: 'warming', pos: carIsAt, note: 'outside number 42' });
   h.core.createRequest(tess, { arriveInMinutes: 10 });
 
   const forTaker = h.core.stateFor(tess);
@@ -637,9 +747,10 @@ test('each side sees what they need about the other, and nothing private', () =>
   assert.strictEqual(seen.ownerName, 'Lee');
   assert.strictEqual(seen.ownerKudos, 7);
   assert.strictEqual(seen.claimedByMe, true);
-  assert.strictEqual(seen.distanceBlocks, 1);
   assert.strictEqual(seen.inRange, true);
-  assert.strictEqual(seen.locationLabel, 'Hazel Ave & 6th St');
+  assert.deepStrictEqual(seen.pos, spot.pos, 'the taker gets the exact position of the car');
+  assert.strictEqual(seen.approximate, false);
+  assert.strictEqual(seen.note, 'outside number 42');
   assert.strictEqual(seen.claimerKudos, undefined, 'only the leaver is told about the taker');
 
   const forLeaver = h.core.stateFor(lee);
@@ -658,20 +769,32 @@ test('each side sees what they need about the other, and nothing private', () =>
     assert.ok(!text.includes(JSON.stringify(other.pin)));
   }
 
-  // A neighbor who isn't part of the swap sees that the spot is taken, not by whom.
-  const bystander = h.person('Bea');
+  // A neighbor who isn't part of the swap sees that the spot is taken, not by
+  // whom — and only roughly where it is.
+  const bystander = h.person('Bea', { pin: at(0, 2) });
   const [taken] = h.core.stateFor(bystander).spots;
   assert.strictEqual(taken.status, 'claimed');
   assert.strictEqual(taken.claimerName, null);
-  assert.ok(!JSON.stringify(h.core.stateFor(bystander)).includes('Tess'));
+  assert.strictEqual(taken.approximate, true);
+  assert.deepStrictEqual(taken.pos, geo.coarsen(spot.pos), 'position to about a block');
+  assert.notDeepStrictEqual(taken.pos, spot.pos);
+  assert.strictEqual(taken.note, '', 'the note could give the exact place away, so it is withheld');
+  assert.strictEqual(taken.distanceBlocks, geo.blocksBetween(bystander.pin, geo.coarsen(spot.pos)),
+    'distance is worked out from the coarse position, so it cannot be used to pin the car down');
+
+  const everythingBeaSees = JSON.stringify(h.core.stateFor(bystander));
+  assert.ok(!everythingBeaSees.includes('Tess'));
+  assert.ok(!everythingBeaSees.includes(String(spot.pos.lat)) && !everythingBeaSees.includes(String(spot.pos.lng)));
+  assert.ok(!everythingBeaSees.includes('number 42'));
 });
 
 test('spots outside the saved radius are flagged, not hidden, so the app can count them', () => {
   const h = harness();
-  const tess = h.person('Tess', { pin: { x: 9, y: 9 }, radius: 3 });
-  h.warming(h.person('Lee'), { x: 1, y: 1 });
+  const tess = h.person('Tess', { pin: at(16, 0), radius: 3 });
+  h.warming(h.person('Lee'), at(0, 0));
   const [spot] = h.core.stateFor(tess).spots;
-  assert.strictEqual(spot.distanceBlocks, 16);
+  assert.ok(Math.abs(spot.distanceBlocks - 16) <= 1, `about 16 blocks, got ${spot.distanceBlocks}`);
+  assert.strictEqual(spot.direction, 'west');
   assert.strictEqual(spot.inRange, false);
 });
 
@@ -696,17 +819,22 @@ test('the lifecycle log is anonymous', () => {
   const h = harness();
   const lee = h.person('Lee');
   const tess = h.person('Tess', { pro: true });
-  const spot = h.warming(lee, { x: 3, y: 4 });
+  const spot = h.core.createAnnouncement(lee, { mode: 'warming', pos: geo.offset(HERE, 37, 53), note: 'outside number 42' });
   h.core.createRequest(tess, { arriveInMinutes: 12 });
+  h.core.updateRequestEta(tess, { arriveInMinutes: 9 });
   h.core.reportLost(lee, spot.id, 'non-app');
   h.advance(60);
 
   assert.ok(h.logs.length >= 4);
   const text = JSON.stringify(h.logs);
-  for (const secret of [lee.id, tess.id, lee.email, tess.email, 'Lee', 'Tess', spot.locationLabel, spot.id]) {
+  const secrets = [
+    lee.id, tess.id, lee.email, tess.email, 'Lee', 'Tess', spot.id, 'number 42',
+    String(spot.pos.lat), String(spot.pos.lng), String(geo.coarsen(spot.pos).lat), String(HERE.lat),
+  ];
+  for (const secret of secrets) {
     assert.ok(!text.includes(secret), `log must not contain ${secret}`);
   }
-  assert.ok(h.logs.every((e) => !('pos' in e) && !('center' in e)));
+  assert.ok(h.logs.every((e) => !('pos' in e) && !('center' in e) && !('lat' in e) && !('note' in e)));
 });
 
 test('every change announces its neighborhood so open screens can refresh', () => {

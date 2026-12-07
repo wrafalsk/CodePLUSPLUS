@@ -7,6 +7,7 @@
   <title>SpotSwap</title>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/maplibre-gl/maplibre-gl.css">
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
@@ -80,9 +81,10 @@
   <!-- Step 2 of setup: where you want to park, and how far you'll walk -->
   <section id="view-area" hidden>
     <h2>Where do you want to park?</h2>
-    <p class="muted">Drop a pin where you'd like to end up — home, for most people. You'll only be lined up with spots within walking distance of it.</p>
-    <canvas id="area-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to move your pin."></canvas>
-    <p class="muted small">A simplified sketch of the neighborhood, not a street map.</p>
+    <p class="muted">Drop a pin where you'd like to end up — home, for most people. You'll only be lined up with spots within walking distance of it. Nobody else sees this pin.</p>
+    <button type="button" id="btn-area-locate" class="locate">📍 Use my current location</button>
+    <p class="muted small locate-note"></p>
+    <div id="area-map" class="map-slot"></div>
     <p id="area-where" class="where" aria-live="polite"></p>
     <form id="area-form">
       <label>How far will you walk?
@@ -91,7 +93,7 @@
       <p id="area-radius-text" class="muted small"></p>
       <label class="check">
         <input type="checkbox" name="anyDistance">
-        <span>I don't mind walking — show me spots anywhere in the neighborhood</span>
+        <span>I don't mind walking — show me spots further away too</span>
       </label>
       <button type="submit" class="primary">Save</button>
       <button type="button" id="btn-area-cancel" class="link" hidden>Cancel</button>
@@ -114,6 +116,8 @@
       <span id="area-summary"></span>
       <button id="btn-edit-area" class="link">Change</button>
     </div>
+    <div id="home-map" class="map-slot short"></div>
+    <p class="muted small">Other people's spots are shown to about a block. You get the exact place once you're matched.</p>
     <label class="check">
       <input type="checkbox" id="any-distance">
       <span>I don't mind walking</span>
@@ -127,6 +131,21 @@
     </div>
     <p id="hidden-note" class="muted small" hidden></p>
     <p class="muted small" id="grace-note"></p>
+
+    <fieldset id="location-settings">
+      <legend>Location access</legend>
+      <label class="check">
+        <input type="radio" name="locationMode" value="ask" checked>
+        <span><strong>Only when I tap a location button</strong><br>
+          <span class="muted small">Your location is read once, at that moment, and not again.</span></span>
+      </label>
+      <label class="check">
+        <input type="radio" name="locationMode" value="always">
+        <span><strong>Always</strong><br>
+          <span class="muted small">SpotSwap reads your location without a tap: to put the pin where you are when you say you're leaving a spot, and to keep your arrival time current while you have a request open on your way somewhere. During that drive your position stays on this device — only “minutes away” is sent. It works only while SpotSwap is open.</span></span>
+      </label>
+      <p id="location-status" class="muted small"></p>
+    </fieldset>
 
     <div class="account-links">
       <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
@@ -158,11 +177,14 @@
 
       <fieldset>
         <legend>Where is your car?</legend>
-        <canvas id="announce-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to mark where your car is."></canvas>
+        <button type="button" id="btn-announce-locate" class="locate">📍 My car is where I am now</button>
+        <p class="muted small locate-note"></p>
+        <div id="announce-map" class="map-slot"></div>
         <p id="announce-where" class="where" aria-live="polite"></p>
         <label>Anything that helps find it (optional)
-          <input name="note" maxlength="80" placeholder="e.g. by the hydrant" autocomplete="off">
+          <input name="note" maxlength="80" placeholder="e.g. outside the bakery, by the hydrant" autocomplete="off">
         </label>
+        <p class="muted small">Only the neighbor you're matched with sees the exact place and this note. Everyone else sees roughly which block.</p>
       </fieldset>
 
       <p id="announce-size" class="muted small"></p>
@@ -179,13 +201,17 @@
         <legend>Where?</legend>
         <label class="check">
           <input type="radio" name="where" value="pin" checked>
-          <span id="request-pin-label"></span>
+          <span>Near my saved pin</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="where" value="here">
+          <span>Near where I am right now</span>
         </label>
         <label class="check">
           <input type="radio" name="where" value="other">
           <span>Somewhere else this time — tap the map</span>
         </label>
-        <canvas id="request-map" class="map" tabindex="0" role="application" aria-label="Neighborhood map showing where we'll look for a spot."></canvas>
+        <div id="request-map" class="map-slot short"></div>
         <p id="request-where" class="where" aria-live="polite"></p>
         <label class="check">
           <input type="checkbox" name="anyDistance">
@@ -205,13 +231,15 @@
         </label>
 
         <div id="prearrival" hidden>
-          <label>I'll arrive in about
-            <select name="arriveIn"></select>
+          <label>I'll arrive in about (minutes)
+            <input type="number" name="arriveIn" min="1" max="90" step="1" value="15" inputmode="numeric">
           </label>
+          <button type="button" id="btn-eta-estimate" class="locate">📍 Estimate from where I am</button>
+          <p id="eta-note" class="muted small"></p>
           <label>Start looking
             <select name="lead"></select>
           </label>
-          <p class="muted small">Ten to twenty minutes out lines up best with neighbors who are warming up their cars. The finished app would read your arrival time from your phone; in this prototype you enter it.</p>
+          <p class="muted small">Ten to twenty minutes out lines up best with neighbors who are warming up their cars.</p>
         </div>
 
         <div id="pro-upsell" class="note" hidden>
@@ -227,15 +255,20 @@
   <!-- Being connected: part loading screen, part waiting room -->
   <section id="view-connect" hidden>
     <div id="connect-banner" class="notice warn" hidden></div>
-    <canvas id="connect-map" class="map" aria-hidden="true"></canvas>
-    <p class="muted small center">Illustration — these are not live cars.</p>
+    <div id="connect-searching">
+      <canvas id="connect-anim" class="anim" aria-hidden="true"></canvas>
+      <p class="muted small center">Illustration — these are not live cars.</p>
+    </div>
+    <div id="connect-map" class="map-slot" hidden></div>
     <h2 id="connect-title" aria-live="polite"></h2>
     <p id="connect-sub" class="muted"></p>
     <div id="connect-result" hidden></div>
     <div id="connect-actions" class="card-actions"></div>
   </section>
 
-  <script src="/gridmap.js"></script>
+  <script src="/vendor/maplibre-gl/maplibre-gl.js"></script>
+  <script src="/spotmap.js"></script>
+  <script src="/connecting.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

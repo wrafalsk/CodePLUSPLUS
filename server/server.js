@@ -6,7 +6,7 @@ const path = require('path');
 const store = require('./store');
 const vehicles = require('./vehicles');
 const mailer = require('./mailer');
-const { createApi } = require('./api');
+const { createApi, DEFAULT_MAP } = require('./api');
 
 const PORT = Number(process.env.PORT) || 3000;
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -16,9 +16,25 @@ const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 const SHOW_LOGIN_CODES =
   process.env.DEV_SHOW_LOGIN_CODES === '1' && process.env.NODE_ENV !== 'production';
 
+// Where the map's imagery comes from: the defaults in api.js, unless the
+// environment says otherwise. MAP_START is "lat,lng,zoom".
+function mapStart(value) {
+  const [lat, lng, zoom] = String(value || '').split(',').map(Number);
+  return [lat, lng, zoom].every(Number.isFinite) ? { lat, lng, zoom } : null;
+}
+
+const MAP = {
+  styleUrl: process.env.MAP_STYLE_URL || DEFAULT_MAP.styleUrl,
+  tileUrl: process.env.MAP_TILE_URL || DEFAULT_MAP.tileUrl,
+  tileAttribution: process.env.MAP_ATTRIBUTION || DEFAULT_MAP.tileAttribution,
+  tileMaxZoom: Number(process.env.MAP_TILE_MAX_ZOOM) || DEFAULT_MAP.tileMaxZoom,
+  start: mapStart(process.env.MAP_START) || DEFAULT_MAP.start,
+};
+
 const api = createApi(store, {
   sendLoginCode: (email, code) => mailer.sendLoginCode(email, code),
   showLoginCodes: SHOW_LOGIN_CODES,
+  map: MAP,
 });
 
 const MIME = {

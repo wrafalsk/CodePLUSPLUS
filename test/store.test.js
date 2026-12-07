@@ -7,10 +7,12 @@ const test = require('node:test');
 const assert = require('node:assert');
 const store = require('../server/store');
 
+const HOME = { lat: 40.7484, lng: -73.9857 };
+
 let counter = 0;
 
 // Signs a new user in and gives them a complete profile.
-function makeUser(name, { neighborhood = 'testville', make = 'Honda', model = 'Civic', color = '', pin = { x: 5, y: 5 } } = {}) {
+function makeUser(name, { neighborhood = 'testville', make = 'Honda', model = 'Civic', color = '', pin = HOME } = {}) {
   const email = `${name.toLowerCase()}-${counter++}@example.com`;
   const { code } = store.requestLoginCode(email);
   const { token, user } = store.verifyLoginCode(email, code);
@@ -122,17 +124,16 @@ test('profile stores the resolved vehicle and normalizes the neighborhood', () =
 test('the profile is not complete until a parking pin is saved', () => {
   const { code } = store.requestLoginCode('nopin@example.com');
   const { user } = store.verifyLoginCode('nopin@example.com', code);
-  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 3 }), (err) => err.code === 'PROFILE_INCOMPLETE',
-    'the area belongs to a neighborhood, so the profile comes first');
+  assert.throws(() => store.updateArea(user, { pin: HOME, radiusBlocks: 3 }), (err) => err.code === 'PROFILE_INCOMPLETE',
+    'the profile comes first');
 
   store.updateProfile(user, { name: 'NoPin', neighborhood: 'pinville', vehicle: { make: 'Honda', model: 'Fit' } });
   assert.strictEqual(store.isProfileComplete(user), false);
-  assert.throws(() => store.createAnnouncement(user, { mode: 'warming', pos: { x: 1, y: 1 } }), (err) => err.code === 'PROFILE_INCOMPLETE');
+  assert.throws(() => store.createAnnouncement(user, { mode: 'warming', pos: HOME }), (err) => err.code === 'PROFILE_INCOMPLETE');
   assert.throws(() => store.createRequest(user, {}), (err) => err.code === 'PROFILE_INCOMPLETE');
 
-  store.updateArea(user, { pin: { x: 3.4, y: 5.1 }, radiusBlocks: 3, anyDistance: true });
-  assert.deepStrictEqual(user.pin, { x: 3.4, y: 5 }, 'the pin snaps to a street');
-  assert.strictEqual(user.pinLabel, '6th St between Elm & Fir Ave');
+  store.updateArea(user, { pin: { lat: '40.748441234', lng: -73.985664321 }, radiusBlocks: 3, anyDistance: true });
+  assert.deepStrictEqual(user.pin, { lat: 40.74844, lng: -73.98566 }, 'a real position, kept to about a meter');
   assert.strictEqual(user.radiusBlocks, 3);
   assert.strictEqual(user.anyDistance, true);
   assert.strictEqual(store.isProfileComplete(user), true);
@@ -140,21 +141,20 @@ test('the profile is not complete until a parking pin is saved', () => {
 
 test('the parking area validates its pin and radius', () => {
   const user = makeUser('Area');
+  const elsewhere = { lat: 40.75, lng: -73.99 };
   assert.throws(() => store.updateArea(user, { pin: null, radiusBlocks: 3 }), /pick a location/);
-  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 0 }), /radius must be/);
-  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 99 }), /radius must be/);
-  assert.deepStrictEqual(user.pin, { x: 5, y: 5 }, 'a refused change leaves the saved area alone');
+  assert.throws(() => store.updateArea(user, { pin: { lat: 95, lng: -73.99 }, radiusBlocks: 3 }), /pick a location/);
+  assert.throws(() => store.updateArea(user, { pin: { lat: 0, lng: 0 }, radiusBlocks: 3 }), /pick a location/);
+  assert.throws(() => store.updateArea(user, { pin: elsewhere, radiusBlocks: 0 }), /radius must be/);
+  assert.throws(() => store.updateArea(user, { pin: elsewhere, radiusBlocks: 99 }), /radius must be/);
+  assert.deepStrictEqual(user.pin, HOME, 'a refused change leaves the saved area alone');
 });
 
-test('moving to another neighborhood clears the pin, which belonged to the old map', () => {
+test('the pin is a real place, so it survives a change of vehicle or neighborhood name', () => {
   const user = makeUser('Mover');
-  store.updateProfile(user, { name: 'Mover', neighborhood: 'elsewhere', vehicle: { make: 'Honda', model: 'Civic' } });
-  assert.strictEqual(user.pin, null);
-  assert.strictEqual(store.isProfileComplete(user), false);
-
-  const stayer = makeUser('Stayer');
-  store.updateProfile(stayer, { name: 'Stayer', neighborhood: 'testville', vehicle: { make: 'Honda', model: 'Fit' } });
-  assert.deepStrictEqual(stayer.pin, { x: 5, y: 5 }, 'changing only the vehicle keeps the pin');
+  store.updateProfile(user, { name: 'Mover', neighborhood: 'elsewhere', vehicle: { make: 'Honda', model: 'Fit' } });
+  assert.deepStrictEqual(user.pin, HOME);
+  assert.strictEqual(store.isProfileComplete(user), true);
 });
 
 test('Pro is a per-account switch', () => {
@@ -168,7 +168,7 @@ test('Pro is a per-account switch', () => {
 
 test('deleting an account removes the user, their session and what they had in play', () => {
   const user = makeUser('Leaver', { neighborhood: 'hood-delete' });
-  store.createAnnouncement(user, { mode: 'warming', pos: { x: 2, y: 2 } });
+  store.createAnnouncement(user, { mode: 'warming', pos: HOME });
   assert.strictEqual(store.stateFor(user).spots.length, 1);
   store.deleteAccount(user);
 

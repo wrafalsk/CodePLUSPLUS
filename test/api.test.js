@@ -5,7 +5,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
 const mailer = require('../server/mailer');
+const geo = require('../server/geo');
 const { server } = require('../server/server');
+
+// Positions are given as blocks east and north of a real point.
+const HERE = { lat: 40.7484, lng: -73.9857 };
+const at = (blocksEast, blocksNorth) =>
+  geo.offset(HERE, blocksEast * geo.METERS_PER_BLOCK, blocksNorth * geo.METERS_PER_BLOCK);
 
 let base;
 let counter = 0;
@@ -43,7 +49,7 @@ async function signIn(email) {
 }
 
 // Full sign-up over HTTP: code -> profile -> parking area.
-async function signUp(name, { neighborhood = 'api-hood', make = 'Honda', model = 'Civic', pin = { x: 5, y: 5 }, radiusBlocks = 4, anyDistance = false } = {}) {
+async function signUp(name, { neighborhood = 'api-hood', make = 'Honda', model = 'Civic', pin = HERE, radiusBlocks = 4, anyDistance = false } = {}) {
   const email = `${name.toLowerCase()}-${counter++}@example.com`;
   const token = await signIn(email);
   const profile = await call('/api/me', { method: 'PUT', token, body: { name, neighborhood, vehicle: { make, model } } });
@@ -53,7 +59,7 @@ async function signUp(name, { neighborhood = 'api-hood', make = 'Honda', model =
   return { token, email, user: (await area.json()).user };
 }
 
-const warming = (who, pos = { x: 5, y: 5 }) =>
+const warming = (who, pos = HERE) =>
   json('/api/spots', { method: 'POST', token: who.token, body: { mode: 'warming', pos } });
 
 // ---------- sign-in and account ----------
@@ -117,54 +123,57 @@ test('profile: vehicle is resolved from the catalog, or needs a size class', asy
 
 test('onboarding has two steps: the profile, then the parking area', async () => {
   const token = await signIn('twostep@example.com');
-  const early = await call('/api/me/area', { method: 'PUT', token, body: { pin: { x: 1, y: 1 }, radiusBlocks: 3 } });
+  const early = await call('/api/me/area', { method: 'PUT', token, body: { pin: HERE, radiusBlocks: 3 } });
   assert.strictEqual(early.status, 409);
 
   const profile = await json('/api/me', {
     method: 'PUT', token, body: { name: 'Two', neighborhood: 'api-hood', vehicle: { make: 'Honda', model: 'Fit' } },
   });
   assert.strictEqual(profile.user.profileComplete, false, 'no pin yet');
-  const blocked = await call('/api/spots', { method: 'POST', token, body: { mode: 'warming', pos: { x: 1, y: 1 } } });
+  const blocked = await call('/api/spots', { method: 'POST', token, body: { mode: 'warming', pos: HERE } });
   assert.strictEqual(blocked.status, 409);
   assert.strictEqual((await blocked.json()).code, 'PROFILE_INCOMPLETE');
 
   const area = await json('/api/me/area', {
-    method: 'PUT', token, body: { pin: { x: 3.4, y: 5.1 }, radiusBlocks: 6, anyDistance: true },
+    method: 'PUT', token, body: { pin: { lat: 40.748441234, lng: -73.985664321 }, radiusBlocks: 6, anyDistance: true },
   });
-  assert.deepStrictEqual(area.user.pin, { x: 3.4, y: 5 });
-  assert.strictEqual(area.user.pinLabel, '6th St between Elm & Fir Ave');
+  assert.deepStrictEqual(area.user.pin, { lat: 40.74844, lng: -73.98566 });
   assert.strictEqual(area.user.radiusBlocks, 6);
   assert.strictEqual(area.user.anyDistance, true);
   assert.strictEqual(area.user.profileComplete, true);
 
-  const bad = await call('/api/me/area', { method: 'PUT', token, body: { pin: { x: 1, y: 1 }, radiusBlocks: 50 } });
-  assert.strictEqual(bad.status, 400);
+  const tooWide = await call('/api/me/area', { method: 'PUT', token, body: { pin: HERE, radiusBlocks: 50 } });
+  assert.strictEqual(tooWide.status, 400);
+  const nowhere = await call('/api/me/area', { method: 'PUT', token, body: { pin: { lat: 0, lng: 0 }, radiusBlocks: 4 } });
+  assert.strictEqual(nowhere.status, 400);
 });
 
-test('reference data is public: vehicles, the map, and config', async () => {
+test('reference data is public: vehicles, where the map comes from, and config', async () => {
   assert.strictEqual((await json('/api/vehicles/lookup?make=chevy&model=bolt')).match.make, 'Chevrolet');
   assert.strictEqual((await json('/api/vehicles/lookup?make=DeLorean&model=DMC-12')).match, null);
   assert.ok((await json('/api/vehicles')).vehicles.length > 50);
 
-  assert.deepStrictEqual(await json('/api/grid/describe?x=3.4&y=5.1'), {
-    pos: { x: 3.4, y: 5 },
-    label: '6th St between Elm & Fir Ave',
-  });
-  assert.strictEqual((await call('/api/grid/describe')).status, 400, 'no coordinates is an error, not the origin');
-
   const config = await json('/api/config');
   assert.strictEqual(config.sizeClasses.length, 4);
   assert.ok(config.spotMarginM > 0);
-  assert.strictEqual(config.grid.size, 10);
-  assert.strictEqual(config.grid.avenues.length, 11);
   assert.deepStrictEqual(config.leadMinutesOptions, [10, 15, 20]);
+  assert.strictEqual(config.metersPerBlock, 80);
+  assert.strictEqual(config.horizonBlocks, 40);
+  assert.ok(config.etaMetersPerMinute > 0);
+
+  // By default: OpenStreetMap tiles with their attribution, no vector style,
+  // and a map that opens on the whole world rather than assuming a city.
+  assert.match(config.map.tileUrl, /^https:\/\/tile\.openstreetmap\.org\/\{z\}\/\{x\}\/\{y\}\.png$/);
+  assert.match(config.map.tileAttribution, /OpenStreetMap/);
+  assert.strictEqual(config.map.styleUrl, '');
+  assert.ok(config.map.start.zoom < 3);
 });
 
 // ---------- the four new flows over HTTP ----------
 
 test('request a spot: connected at once when one is waiting, otherwise queued', async () => {
   const hood = { neighborhood: 'http-request-hood' };
-  const taker = await signUp('Taker', { ...hood, make: 'Mini', model: 'Cooper', pin: { x: 5, y: 6 } });
+  const taker = await signUp('Taker', { ...hood, make: 'Mini', model: 'Cooper', pin: at(0, 1) });
 
   const queued = await call('/api/requests', { method: 'POST', token: taker.token, body: {} });
   assert.strictEqual(queued.status, 201);
@@ -174,7 +183,7 @@ test('request a spot: connected at once when one is waiting, otherwise queued', 
   assert.strictEqual((await call('/api/requests', { method: 'POST', token: taker.token, body: {} })).status, 409);
 
   const leaver = await signUp('Leaver', { ...hood, make: 'Honda', model: 'Fit' });
-  const { spot } = await warming(leaver, { x: 5, y: 5 });
+  const { spot } = await warming(leaver, at(0, 0));
   assert.strictEqual(spot.status, 'claimed', 'the announcement went straight to the person waiting');
   assert.strictEqual(spot.claimerName, 'Taker');
 
@@ -182,6 +191,9 @@ test('request a spot: connected at once when one is waiting, otherwise queued', 
   assert.strictEqual(state.request.status, 'matched');
   assert.strictEqual(state.request.spotId, spot.id);
   assert.strictEqual(state.request.spotDistanceBlocks, 1);
+  assert.strictEqual(state.request.spotDirection, 'south');
+  assert.deepStrictEqual(state.spots[0].pos, at(0, 0), 'the matched taker is given the exact position');
+  assert.strictEqual(state.spots[0].approximate, false);
   assert.strictEqual(state.spots[0].fit, 'fits');
   assert.strictEqual(state.spots[0].claimedByMe, true);
   assert.strictEqual(state.spots[0].ownerKudos, 0);
@@ -242,22 +254,38 @@ test('pre-arrival is refused without Pro and accepted with it', async () => {
   });
   assert.strictEqual(held.request.status, 'scheduled');
   assert.strictEqual(held.request.arriveAt - held.request.activeAt, 15 * 60 * 1000);
+
+  // In "always" location mode the device reports minutes away — never where it is.
+  const closer = await call('/api/requests/eta', { method: 'PUT', token: driver.token, body: { arriveInMinutes: 12 } });
+  assert.strictEqual(closer.status, 200);
+  const updated = (await closer.json()).request;
+  assert.strictEqual(updated.status, 'searching', 'within 15 minutes, so it starts looking');
+  assert.strictEqual(updated.liveEta, true);
+  assert.strictEqual((await call('/api/requests/eta', { method: 'PUT', token: driver.token, body: { arriveInMinutes: 999 } })).status, 400);
+
+  const walkUp = await signUp('WalkUp', hood);
+  await call('/api/requests', { method: 'POST', token: walkUp.token, body: {} });
+  const refusedEta = await call('/api/requests/eta', { method: 'PUT', token: walkUp.token, body: { arriveInMinutes: 12 } });
+  assert.strictEqual(refusedEta.status, 409);
+  assert.strictEqual((await refusedEta.json()).code, 'NOT_PRE_ARRIVAL');
 });
 
 test('the saved radius and the size rule both show up in what the feed reports', async () => {
   const hood = { neighborhood: 'http-feed-hood' };
   const owner = await signUp('Owner', { ...hood, make: 'Honda', model: 'Fit' });
-  const truck = await signUp('Trucker', { ...hood, make: 'Ford', model: 'F-150', pin: { x: 9, y: 9 }, radiusBlocks: 3 });
-  const { spot } = await warming(owner, { x: 1, y: 1 });
+  const truck = await signUp('Trucker', { ...hood, make: 'Ford', model: 'F-150', pin: at(16, 0), radiusBlocks: 3 });
+  const { spot } = await warming(owner, at(0, 0));
   assert.strictEqual(spot.sizeClass, 'compact');
-  assert.strictEqual(spot.locationLabel, 'Birch Ave & 2nd St');
   assert.strictEqual(spot.fit, null, 'no fit verdict on your own spot');
+  assert.deepStrictEqual(spot.pos, at(0, 0), 'the owner sees exactly where they said the car is');
 
   const [seen] = (await json('/api/state', { token: truck.token })).spots;
   assert.strictEqual(seen.fit, 'too-big');
   assert.ok(seen.extraM > 1);
-  assert.strictEqual(seen.distanceBlocks, 16);
+  assert.ok(Math.abs(seen.distanceBlocks - 16) <= 1, `about 16 blocks, got ${seen.distanceBlocks}`);
+  assert.strictEqual(seen.direction, 'west');
   assert.strictEqual(seen.inRange, false);
+  assert.strictEqual(seen.approximate, true);
 
   const refused = await call(`/api/spots/${spot.id}/claim`, { method: 'POST', token: truck.token });
   assert.strictEqual(refused.status, 409);
@@ -265,7 +293,7 @@ test('the saved radius and the size rule both show up in what the feed reports',
 
   // "I don't mind walking" is saved on the account.
   const walker = await json('/api/me/area', {
-    method: 'PUT', token: truck.token, body: { pin: { x: 9, y: 9 }, radiusBlocks: 3, anyDistance: true },
+    method: 'PUT', token: truck.token, body: { pin: at(16, 0), radiusBlocks: 3, anyDistance: true },
   });
   assert.strictEqual(walker.user.anyDistance, true);
 });
@@ -287,19 +315,35 @@ test('a spot can still be picked by hand from the list', async () => {
 
 // ---------- privacy, live updates, sign-out ----------
 
-test("neighbors never see each other's email, account id or saved pin", async () => {
+test('neighbors see roughly where a car is; only the matched taker sees exactly', async () => {
   const hood = { neighborhood: 'privacy-hood' };
-  const owner = await signUp('Private', { ...hood, pin: { x: 2, y: 7 } });
+  const ownerPin = at(-3, 4);
+  const owner = await signUp('Private', { ...hood, pin: ownerPin });
+  const taker = await signUp('Chosen', hood);
   const viewer = await signUp('Viewer', hood);
-  await warming(owner, { x: 5, y: 5 });
-  await call('/api/requests', { method: 'POST', token: viewer.token, body: {} });
 
+  const exact = geo.offset(HERE, 37, 53); // not on any round number
+  await json('/api/spots', { method: 'POST', token: owner.token, body: { mode: 'warming', pos: exact, note: 'outside number 42' } });
+  await call('/api/requests', { method: 'POST', token: taker.token, body: {} });
+
+  // The bystander.
   const state = await json('/api/state', { token: viewer.token });
   const aboutOthers = JSON.stringify({ spots: state.spots, request: state.request, notice: state.notice });
   assert.ok(aboutOthers.includes('Private'), 'display name is visible');
+  assert.deepStrictEqual(state.spots[0].pos, geo.coarsen(exact));
+  assert.strictEqual(state.spots[0].approximate, true);
+  assert.ok(!aboutOthers.includes(String(exact.lat)) && !aboutOthers.includes(String(exact.lng)), 'not the exact position');
+  assert.ok(!aboutOthers.includes('number 42'), 'not the note, which could give it away');
+  assert.ok(!aboutOthers.includes('Chosen'), 'not who is taking it');
   assert.ok(!aboutOthers.includes('@'), 'no email address');
   assert.ok(!aboutOthers.includes(owner.user.id), 'no account id');
-  assert.ok(!aboutOthers.includes(JSON.stringify({ x: 2, y: 7 })), "no trace of the owner's pin");
+  assert.ok(!aboutOthers.includes(String(ownerPin.lat)), "no trace of the owner's pin");
+
+  // The matched taker.
+  const forTaker = await json('/api/state', { token: taker.token });
+  assert.deepStrictEqual(forTaker.spots[0].pos, exact);
+  assert.strictEqual(forTaker.spots[0].note, 'outside number 42');
+  assert.ok(!JSON.stringify(forTaker).includes(String(ownerPin.lat)), "still not the owner's pin");
 });
 
 test('live stream: opened with a single-use ticket, pushes an update on announce', async () => {

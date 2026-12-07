@@ -1,9 +1,10 @@
 'use strict';
 
-// Builds spotswap-standalone.html: the real app (public/) and the real rules
-// and API (server/core.js, api.js, grid.js, vehicles.js), with browser storage
-// standing in for the server, all inlined into one file that runs from
-// file:// with no install.
+// Builds spotswap-standalone.html: the real app (public/), the map library,
+// and the real rules and API (server/core.js, api.js, geo.js, vehicles.js),
+// with browser storage standing in for the server, all inlined into one file
+// that runs from file:// with no install. The only thing it then needs from
+// the network is the map's imagery.
 //
 //   node tools/build-standalone.js      (or: npm run build:standalone)
 //
@@ -17,7 +18,7 @@ const OUTPUT = path.join(ROOT, 'spotswap-standalone.html');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
 // Server files that are plain JavaScript with no Node APIs, in dependency order.
-const SHARED_MODULES = ['vehicles', 'grid', 'core', 'api'];
+const SHARED_MODULES = ['vehicles', 'geo', 'core', 'api'];
 
 function script(source) {
   // A literal "</script" inside inlined code would end the tag early.
@@ -58,16 +59,27 @@ function build() {
   html = replaceOnce(html, '<title>SpotSwap</title>', '<title>SpotSwap — standalone demo</title>');
   html = replaceOnce(html, '  <link rel="manifest" href="/manifest.webmanifest">\n', '');
   html = replaceOnce(html, '  <link rel="icon" href="/icon.svg" type="image/svg+xml">\n', '');
+  html = replaceOnce(
+    html,
+    '<link rel="stylesheet" href="/vendor/maplibre-gl/maplibre-gl.css">',
+    `<style>\n${read('public/vendor/maplibre-gl/maplibre-gl.css')}\n</style>`
+  );
   html = replaceOnce(html, '<link rel="stylesheet" href="/styles.css">', `<style>\n${read('public/styles.css')}</style>`);
   html = replaceOnce(
     html,
-    '<script src="/gridmap.js"></script>',
+    '<script src="/vendor/maplibre-gl/maplibre-gl.js"></script>',
+    script(read('public/vendor/maplibre-gl/maplibre-gl.js'))
+  );
+  html = replaceOnce(
+    html,
+    '<script src="/spotmap.js"></script>',
     [
       script(sharedModules()),
       script(read('standalone/backend-shim.js')),
-      script(read('public/gridmap.js')),
+      script(read('public/spotmap.js')),
     ].join('\n')
   );
+  html = replaceOnce(html, '<script src="/connecting.js"></script>', script(read('public/connecting.js')));
   html = replaceOnce(
     html,
     '<script src="/app.js"></script>',
