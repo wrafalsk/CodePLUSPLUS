@@ -1,11 +1,10 @@
 # SpotSwap — neighborhood street-parking handoffs
 
-SpotSwap takes the guesswork out of public street parking. Create an account,
-add your vehicle, and join your neighborhood's list. When you're about to
-leave a spot you say so — either by picking a leaving time or by switching on
-**"warming up"** during the grace window (default 15 minutes) before you pull
-out. Neighbors looking for parking see a live, soonest-first list of spots
-about to open, **filtered to the ones their own vehicle will actually fit**.
+SpotSwap takes the guesswork out of public street parking. Neighbors who are
+about to leave a spot say so; neighbors who need one ask for one; and the app
+connects them — but only when the spot is **big enough for the arriving car**,
+**within the distance its driver will walk**, and **opening at about the time
+they arrive**.
 
 It is a **Progressive Web App**: one codebase that runs in any desktop or
 mobile browser and can be installed to a phone's home screen.
@@ -13,50 +12,85 @@ mobile browser and can be installed to a phone's home screen.
 ## Try it without installing anything
 
 Open [`spotswap-standalone.html`](spotswap-standalone.html) in a browser. It
-is the whole app in one file, with the server replaced by browser storage.
-Open it in a second tab and sign in with a different email to be a second
-neighbor, or use **Add a demo neighbor's spot** to try it alone. Sign-in codes
-appear on screen there, since a file can't send email.
+is the whole app in one file, with browser storage standing in for the server.
+
+- Sign in with any email. The code appears on screen, since a file can't send
+  email.
+- **On your own:** made-up neighbors play the other side. Ask for a spot and
+  one offers theirs a few seconds later; announce yours and one takes it.
+- **As two people:** open the file in a second tab, sign in with a different
+  email, and switch the demo neighbors off under *Demo controls*.
 
 ## How it works
 
 **Accounts, without passwords.** Enter your email, get a 6-digit code, and
-you're in; the first code for a new address creates the account. Then you set
-a display name, a neighborhood code (for example `maplewood-north`) and your
-vehicle.
+you're in; the first code for a new address creates the account.
 
-**Vehicle size decides the match.** A parallel spot is about as long as the
-car that just left it, so each spot is compared with your vehicle's length:
+**Your vehicle decides which spots fit.** A parallel spot is about as long as
+the car that just left it, so each spot is compared with your vehicle's length:
 
-| Your vehicle is… | Shown as | Can you claim it? |
+| Your vehicle is… | Shown as | Can you take it? |
 |---|---|---|
 | the same length as the departing car, or shorter | ✓ Your car fits | Yes |
 | longer by up to 0.4 m (about 1.3 ft) | Tight | Yes |
-| longer than that | Too small | No — hidden by default |
+| longer than that | Too small | No |
 
-Lengths come from a built-in table of about 95 common models
-(`server/vehicles.js`). Spelling is forgiving ("chevy bolt", "F150 Lariat"),
-and if your vehicle isn't listed you pick a size class instead: compact,
-midsize, full-size or oversize.
+Lengths come from a built-in table of 95 common models. If yours isn't listed
+you pick a size class instead.
 
-**Announcing and claiming.**
+**Your parking area decides which spots are close enough.** You drop a pin
+where you want to end up and say how many blocks you'll walk from it (1–10).
+Spots further away are left out of your list and never matched to you — unless
+you tick **I don't mind walking**.
 
-- *Scheduled*: "I'm leaving at 5:40 PM".
-- *Warming up*: one tap starts the grace-period countdown.
-- An arriving driver taps **I'm heading there** to claim the spot, so the
-  person leaving knows someone is coming.
-- The feed updates live (about 100 ms, over Server-Sent Events, with a
-  30-second poll as fallback).
-- Every announcement deletes itself when it is completed, cancelled or
-  expired. Locations are block-level text you type — never GPS.
+**Leaving a spot.** Say you're *warming up* (leaving in about 15 minutes) or
+pick a time, and mark where the car is. The location neighbors see is the
+block — "6th St between Hazel & Maple Ave" — plus any note you add.
+
+**Finding a spot.** Tap **Find me a spot**. You can search around your saved
+pin or somewhere else for this trip. While you're being connected you see an
+animated street map; it is a loading screen, and the cars on it are
+illustration, not real drivers. Then either:
+
+- you're **connected** to a neighbor's spot, or
+- nothing suitable is open, and you're **in line**. People are served first
+  come, first served, and each spot goes to the first person in line who can
+  use it.
+
+You can also still pick a spot from the list by hand.
+
+**Pro: ask before you arrive.** Say you're on your way and when you'll get
+there — leaving work, say — and you're matched with a spot that opens up
+around your arrival. You can also hold the request until you're 10, 15 or 20
+minutes away, which is when neighbors who are warming up line up best. In this
+prototype Pro is a free switch with no billing behind it, and you enter your
+arrival time yourself; the finished app would read it from your phone.
+
+**Swaps and Kudos.** When the handoff happens, either person confirms it —
+the leaver taps *Handoff done* or the taker taps *I'm parked* — and both earn
+one Kudos. Kudos show next to a neighbor's name.
+
+**When someone else takes the spot.** If a driver who isn't on the app, or a
+SpotSwap driver other than the one you were matched with, gets into the spot
+first, the leaver taps *Someone else took it* and cancels the swap. Then:
+
+- nobody earns Kudos for that swap;
+- the taker is told straight away;
+- the taker is routed to the next spot that suits them if there is one, and
+  otherwise goes to the front of the line, ahead of people who had been
+  waiting longer.
+
+The taker can report the same thing from their side, and the same protection
+applies if the leaver simply changes their mind.
 
 ## What is stored about users
 
-Accounts mean the server keeps an email address, display name, neighborhood
-and vehicle for each user. There are no passwords, parking locations are never
-kept, and an account can be deleted from inside the app. The full breakdown —
-what is stored, for how long, who can see it, and what a real deployment still
-needs — is in [docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md).
+Accounts mean the server keeps an email address, display name, neighborhood,
+vehicle, parking pin and Kudos for each user. There are no passwords, nothing
+records where anyone has parked, and an account can be deleted from inside the
+app. The full breakdown — what is stored, for how long, who can see it, and
+what a real deployment still needs — is in
+[docs/DATA_AND_PRIVACY.md](docs/DATA_AND_PRIVACY.md).
 
 ## Running it
 
@@ -89,55 +123,79 @@ mailer is configured, rather than writing codes to the log.
 The prototype keeps all data in memory, so **accounts are lost when the server
 restarts**. See the privacy doc for what a real deployment needs.
 
-## Tuning the two assumptions
+## The numbers behind the matching
 
-Both numbers the matching depends on are guesses until there is real traffic,
-and both are adjustable.
+All of these are first guesses, set in one place (`DEFAULT_CONFIG` in
+`server/core.js`), and meant to be tuned from real use.
 
-**The grace period** (`GRACE_PERIOD_MINUTES`). The server logs an anonymous
-event for each step of an announcement's life (created, claimed, completed,
-expired). If spots keep expiring unclaimed, the window is too short; if
-claimers arrive to find the car long gone, it is too long. Until those logs
-exist, `npm run simulate` sweeps window lengths over synthetic traffic and
-reports claim rate, successful handoffs, give-ups and average wait:
+| Rule | Value |
+|---|---|
+| "Warming up" window | 15 minutes |
+| Longest a taker is asked to wait for the car to leave | 20 minutes |
+| Longest a spot may sit empty before its taker arrives | 5 minutes |
+| How long a request keeps looking | 45 minutes past the arrival time |
+| How long a matched swap waits to be confirmed | 15 minutes past the leaving time |
+| Furthest-ahead pre-arrival request | 90 minutes |
+
+When several spots suit a request, the one with the lowest score wins: one
+point per block of walking, half a point per minute of waiting (or of the spot
+sitting empty), and two points for a tight fit.
+
+The server logs an anonymous event at each step of an announcement's life
+(created, claimed, completed, lost, expired…), including size class, fit,
+distance and whether the swap was a reroute. Those logs are what the numbers
+above should be tuned against. Until they exist, `npm run simulate` sweeps
+grace-period lengths over synthetic traffic:
 
 ```bash
 npm run simulate -- --hours 12 --departures 20 --seekers 24 --seed 42
 ```
 
-**The sizing margin** (`SPOT_MARGIN_M`). The same log records each
-announcement's size class and each claim's fit, so the share of "tight" claims
-that end in a completed handoff shows whether 0.4 m is too generous or too
-strict.
-
 ## Repository layout
 
 ```
-server/server.js              HTTP server: static files, JSON API, live stream
-server/store.js               Accounts, sign-in, sessions, announcements (in memory)
+server/core.js                The rules: accounts, announcements, requests, matching, Kudos
+server/api.js                 The JSON API, independent of how requests arrive
+server/grid.js                The neighborhood map: positions, block names, walking distance
 server/vehicles.js            Vehicle length table and the fit rule
+server/store.js               The server's copy of the rules, with real cryptography
+server/server.js              HTTP: static files, the API, the live-update stream
 server/mailer.js              Pluggable delivery of sign-in codes
 public/                       The app (plain HTML, CSS and JavaScript)
-standalone/                   In-browser stand-in for the server, used by the demo
+public/gridmap.js             The map: pin picker and the connecting animation
+standalone/                   Browser storage in place of the server, plus demo neighbors
 tools/build-standalone.js     Builds spotswap-standalone.html from the files above
 tools/simulate.js             Grace-period experiment
-test/                         Sizing, store, HTTP API and standalone-build tests
+test/                         Sizing, map, accounts, matching, HTTP API and build tests
 docs/DATA_AND_PRIVACY.md      What is stored and why
 ```
 
-`spotswap-standalone.html` is generated. After changing anything in `public/`,
-`standalone/` or `server/vehicles.js`, run `npm run build:standalone`; the
-tests fail if the committed file is out of date.
+`core.js`, `api.js`, `grid.js` and `vehicles.js` use no Node APIs, so the
+standalone file runs those same four files in the browser — the demo follows
+exactly the rules the server does. `spotswap-standalone.html` is generated:
+after changing anything in `public/`, `standalone/` or those four files, run
+`npm run build:standalone`. The tests fail if the committed file is out of date.
 
 ## Known limits
 
+- **The map is a sketch.** Every neighborhood is drawn as the same 10-by-10
+  grid of blocks, and you place pins by tapping it. It is not a street map and
+  uses no GPS. Real maps need a map provider and a decision about collecting
+  location; see the privacy doc.
+- **Arrival times are typed in**, not measured, for the same reason.
+- **Kudos rest on trust.** Either person can confirm a swap, so two people —
+  or one person with two accounts — could award themselves Kudos. Before
+  Kudos are used for anything that matters they need a stronger check, such as
+  both people confirming.
+- **Pro has no billing.**
 - Vehicle length is per model, not per year or trim.
 - Neighborhood codes are free text, so anyone can join any neighborhood.
 - Data is in memory only.
 
 ## Roadmap
 
+- Real maps and, with consent, phone location for pins and arrival times
 - A database for accounts
-- Verified neighborhoods (opt-in coarse location) instead of codes
-- Notifications when a spot that fits your vehicle opens up
-- Completion-rate reputation
+- Notifications when you are connected or rerouted while the app is closed
+- Verified neighborhoods instead of codes
+- A sturdier basis for Kudos

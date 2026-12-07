@@ -9,6 +9,8 @@
   --border: #e5e7eb;
   --danger: #b91c1c;
   --ok: #047857;
+  --map-block: #e3e8f2;
+  --map-street: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -22,10 +24,16 @@
     --danger: #f87171;
     --ok: #34d399;
     --accent: #f59e0b;
+    --map-block: #1a1d27;
+    --map-street: #343949;
   }
 }
 
 * { box-sizing: border-box; }
+
+/* Several components set their own display, which would otherwise beat the
+   hidden attribute. */
+[hidden] { display: none !important; }
 
 body {
   margin: 0 auto;
@@ -43,6 +51,9 @@ h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }
+.center { text-align: center; }
+
+/* ---------- forms ---------- */
 
 form label {
   display: block;
@@ -51,20 +62,30 @@ form label {
   font-weight: 600;
 }
 
-input {
+input, select {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.65rem 0.75rem;
+  font: inherit;
   font-size: 1rem;
+  font-weight: 400;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   background: var(--card);
   color: var(--text);
 }
 
+input[type=range] {
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--primary);
+}
+
 button {
   padding: 0.65rem 1rem;
+  font: inherit;
   font-size: 1rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
@@ -74,6 +95,8 @@ button {
   touch-action: manipulation;
 }
 
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 button.primary {
   background: var(--primary);
   border-color: var(--primary);
@@ -82,6 +105,7 @@ button.primary {
 }
 
 button.big { width: 100%; padding: 0.9rem; margin-top: 0.5rem; }
+
 button.link {
   background: none;
   border: none;
@@ -91,34 +115,16 @@ button.link {
   padding: 0.5rem 0;
 }
 button.link.danger { color: var(--danger); }
-
-.account-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin-top: 2rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.75rem;
-}
+button.link.back { text-decoration: none; padding-bottom: 0; }
 
 fieldset {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 0.25rem 1rem 1rem;
   margin: 1rem 0;
+  min-width: 0; /* lets the map inside shrink on narrow screens */
 }
 legend { font-weight: 700; padding: 0 0.4rem; }
-
-.note {
-  font-size: 0.9rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--card);
-  margin: 0.75rem 0;
-}
-.note.ok { border-color: var(--ok); color: var(--ok); }
-.note.warn { border-color: var(--accent); }
 
 label.check {
   display: flex;
@@ -134,6 +140,7 @@ label.check input {
   width: 1.15rem;
   height: 1.15rem;
   margin: 0.15rem 0 0;
+  padding: 0;
   flex: none;
   accent-color: var(--primary);
 }
@@ -144,7 +151,102 @@ label.check input {
   background: var(--card);
 }
 
-.spot-list .size, .card .size { color: var(--muted); font-size: 0.85rem; }
+/* ---------- messages ---------- */
+
+.note {
+  font-size: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin: 0.75rem 0;
+}
+.note.ok { border-color: var(--ok); color: var(--ok); }
+.note.warn { border-color: var(--accent); }
+.note p { margin: 0 0 0.5rem; }
+
+/* Something that happened to you: a swap finished, a spot was lost... */
+.notice {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem 0.35rem;
+  margin: 0.75rem 0;
+}
+.notice.ok { border-left-color: var(--ok); }
+.notice.warn { border-left-color: var(--accent); }
+.notice p { margin: 0.25rem 0; font-size: 0.9rem; }
+#connect-banner { padding-bottom: 0.75rem; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  width: max-content;
+  max-width: min(90%, 30rem);
+  z-index: 10;
+}
+
+/* ---------- cards ---------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  margin: 0.5rem 0;
+}
+.card.mine { border-color: var(--primary); }
+.card.warming { border-left: 4px solid var(--accent); }
+.card.dim { opacity: 0.6; }
+
+.card .eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+  margin-bottom: 0.2rem;
+}
+.card .car { font-weight: 700; }
+.card .size, .card .loc { color: var(--muted); font-size: 0.85rem; }
+.card .when { font-size: 0.95rem; }
+.card .buddy { margin-top: 0.35rem; font-size: 0.9rem; }
+
+.card-actions { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
+
+/* The "someone else took the spot" questions, inside a card. */
+.panel {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+.panel p { margin: 0.25rem 0; font-size: 0.9rem; }
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.1rem 0.45rem;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  vertical-align: middle;
+}
+.badge.claimed { background: var(--primary); }
+.badge.pro { background: var(--text); color: var(--bg); margin-left: 0.3rem; margin-right: 0.3rem; }
+
 .fit {
   display: inline-block;
   font-size: 0.8rem;
@@ -157,57 +259,41 @@ label.check input {
 .fit.fits { color: var(--ok); }
 .fit.tight { color: var(--accent); }
 .fit.toobig { color: var(--danger); }
-.card.dim { opacity: 0.6; }
-button.danger-link {
-  background: none; border: none;
-  color: var(--danger);
-  text-decoration: underline;
-  font-size: 0.85rem;
-  padding: 0.25rem 0;
-}
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 0.85rem 1rem;
-  margin: 0.5rem 0;
-}
+/* ---------- home ---------- */
 
-.card.mine { border-color: var(--primary); }
-.card.warming { border-left: 4px solid var(--accent); }
+.cta { margin: 0.75rem 0 0.25rem; }
 
-.spot-list .car { font-weight: 700; }
-.spot-list .when { font-size: 0.95rem; }
-.spot-list .loc { color: var(--muted); font-size: 0.85rem; }
-
-.badge {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  vertical-align: middle;
-}
-.badge.claimed { background: var(--primary); }
-
-.card-actions { margin-top: 0.5rem; display: flex; gap: 0.5rem; }
-.card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
-
-#toast {
-  position: fixed;
-  left: 50%;
-  bottom: 1.25rem;
-  transform: translateX(-50%);
-  background: var(--text);
-  color: var(--bg);
-  padding: 0.6rem 1rem;
-  border-radius: 0.5rem;
+.area-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.9rem;
-  max-width: 90%;
-  z-index: 10;
 }
+.area-bar button.link { padding: 0; flex: none; }
+
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+/* ---------- maps ---------- */
+
+canvas.map {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 0.25rem;
+  border-radius: 0.5rem;
+}
+canvas.map.pickable { cursor: crosshair; }
+canvas.map:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.where { font-weight: 600; font-size: 0.95rem; margin: 0.5rem 0; }
+
+#view-connect h2 { font-size: 1.3rem; margin-top: 0.75rem; }
+#view-connect .card-actions { margin-top: 1rem; }

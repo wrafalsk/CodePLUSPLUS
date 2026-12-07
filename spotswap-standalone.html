@@ -17,6 +17,8 @@
   --border: #e5e7eb;
   --danger: #b91c1c;
   --ok: #047857;
+  --map-block: #e3e8f2;
+  --map-street: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -30,10 +32,16 @@
     --danger: #f87171;
     --ok: #34d399;
     --accent: #f59e0b;
+    --map-block: #1a1d27;
+    --map-street: #343949;
   }
 }
 
 * { box-sizing: border-box; }
+
+/* Several components set their own display, which would otherwise beat the
+   hidden attribute. */
+[hidden] { display: none !important; }
 
 body {
   margin: 0 auto;
@@ -51,6 +59,9 @@ h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
 
 .muted { color: var(--muted); }
 .small { font-size: 0.8rem; }
+.center { text-align: center; }
+
+/* ---------- forms ---------- */
 
 form label {
   display: block;
@@ -59,20 +70,30 @@ form label {
   font-weight: 600;
 }
 
-input {
+input, select {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
   padding: 0.65rem 0.75rem;
+  font: inherit;
   font-size: 1rem;
+  font-weight: 400;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
   background: var(--card);
   color: var(--text);
 }
 
+input[type=range] {
+  padding: 0;
+  border: none;
+  background: none;
+  accent-color: var(--primary);
+}
+
 button {
   padding: 0.65rem 1rem;
+  font: inherit;
   font-size: 1rem;
   border: 1px solid var(--border);
   border-radius: 0.5rem;
@@ -82,6 +103,8 @@ button {
   touch-action: manipulation;
 }
 
+button:disabled { opacity: 0.5; cursor: not-allowed; }
+
 button.primary {
   background: var(--primary);
   border-color: var(--primary);
@@ -90,6 +113,7 @@ button.primary {
 }
 
 button.big { width: 100%; padding: 0.9rem; margin-top: 0.5rem; }
+
 button.link {
   background: none;
   border: none;
@@ -99,34 +123,16 @@ button.link {
   padding: 0.5rem 0;
 }
 button.link.danger { color: var(--danger); }
-
-.account-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 1.25rem;
-  margin-top: 2rem;
-  border-top: 1px solid var(--border);
-  padding-top: 0.75rem;
-}
+button.link.back { text-decoration: none; padding-bottom: 0; }
 
 fieldset {
   border: 1px solid var(--border);
   border-radius: 0.75rem;
   padding: 0.25rem 1rem 1rem;
   margin: 1rem 0;
+  min-width: 0; /* lets the map inside shrink on narrow screens */
 }
 legend { font-weight: 700; padding: 0 0.4rem; }
-
-.note {
-  font-size: 0.9rem;
-  padding: 0.55rem 0.75rem;
-  border-radius: 0.5rem;
-  border: 1px solid var(--border);
-  background: var(--card);
-  margin: 0.75rem 0;
-}
-.note.ok { border-color: var(--ok); color: var(--ok); }
-.note.warn { border-color: var(--accent); }
 
 label.check {
   display: flex;
@@ -142,6 +148,7 @@ label.check input {
   width: 1.15rem;
   height: 1.15rem;
   margin: 0.15rem 0 0;
+  padding: 0;
   flex: none;
   accent-color: var(--primary);
 }
@@ -152,7 +159,102 @@ label.check input {
   background: var(--card);
 }
 
-.spot-list .size, .card .size { color: var(--muted); font-size: 0.85rem; }
+/* ---------- messages ---------- */
+
+.note {
+  font-size: 0.9rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--border);
+  background: var(--card);
+  margin: 0.75rem 0;
+}
+.note.ok { border-color: var(--ok); color: var(--ok); }
+.note.warn { border-color: var(--accent); }
+.note p { margin: 0 0 0.5rem; }
+
+/* Something that happened to you: a swap finished, a spot was lost... */
+.notice {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--primary);
+  border-radius: 0.75rem;
+  padding: 0.75rem 1rem 0.35rem;
+  margin: 0.75rem 0;
+}
+.notice.ok { border-left-color: var(--ok); }
+.notice.warn { border-left-color: var(--accent); }
+.notice p { margin: 0.25rem 0; font-size: 0.9rem; }
+#connect-banner { padding-bottom: 0.75rem; }
+
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.25rem;
+  transform: translateX(-50%);
+  background: var(--text);
+  color: var(--bg);
+  padding: 0.6rem 1rem;
+  border-radius: 0.5rem;
+  font-size: 0.9rem;
+  width: max-content;
+  max-width: min(90%, 30rem);
+  z-index: 10;
+}
+
+/* ---------- cards ---------- */
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  padding: 0.85rem 1rem;
+  margin: 0.5rem 0;
+}
+.card.mine { border-color: var(--primary); }
+.card.warming { border-left: 4px solid var(--accent); }
+.card.dim { opacity: 0.6; }
+
+.card .eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--primary);
+  margin-bottom: 0.2rem;
+}
+.card .car { font-weight: 700; }
+.card .size, .card .loc { color: var(--muted); font-size: 0.85rem; }
+.card .when { font-size: 0.95rem; }
+.card .buddy { margin-top: 0.35rem; font-size: 0.9rem; }
+
+.card-actions { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
+
+/* The "someone else took the spot" questions, inside a card. */
+.panel {
+  margin-top: 0.75rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid var(--border);
+}
+.panel p { margin: 0.25rem 0; font-size: 0.9rem; }
+
+.badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  padding: 0.1rem 0.45rem;
+  margin-left: 0.4rem;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #fff;
+  vertical-align: middle;
+}
+.badge.claimed { background: var(--primary); }
+.badge.pro { background: var(--text); color: var(--bg); margin-left: 0.3rem; margin-right: 0.3rem; }
+
 .fit {
   display: inline-block;
   font-size: 0.8rem;
@@ -165,60 +267,44 @@ label.check input {
 .fit.fits { color: var(--ok); }
 .fit.tight { color: var(--accent); }
 .fit.toobig { color: var(--danger); }
-.card.dim { opacity: 0.6; }
-button.danger-link {
-  background: none; border: none;
-  color: var(--danger);
-  text-decoration: underline;
-  font-size: 0.85rem;
-  padding: 0.25rem 0;
-}
 
-.card {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 0.75rem;
-  padding: 0.85rem 1rem;
-  margin: 0.5rem 0;
-}
+/* ---------- home ---------- */
 
-.card.mine { border-color: var(--primary); }
-.card.warming { border-left: 4px solid var(--accent); }
+.cta { margin: 0.75rem 0 0.25rem; }
 
-.spot-list .car { font-weight: 700; }
-.spot-list .when { font-size: 0.95rem; }
-.spot-list .loc { color: var(--muted); font-size: 0.85rem; }
-
-.badge {
-  display: inline-block;
-  font-size: 0.7rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  background: var(--accent);
-  color: #fff;
-  vertical-align: middle;
-}
-.badge.claimed { background: var(--primary); }
-
-.card-actions { margin-top: 0.5rem; display: flex; gap: 0.5rem; }
-.card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
-
-#toast {
-  position: fixed;
-  left: 50%;
-  bottom: 1.25rem;
-  transform: translateX(-50%);
-  background: var(--text);
-  color: var(--bg);
-  padding: 0.6rem 1rem;
-  border-radius: 0.5rem;
+.area-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
   font-size: 0.9rem;
-  max-width: 90%;
-  z-index: 10;
 }
+.area-bar button.link { padding: 0; flex: none; }
+
+.account-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  margin-top: 2rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+
+/* ---------- maps ---------- */
+
+canvas.map {
+  display: block;
+  width: 100%;
+  margin: 0.5rem 0 0.25rem;
+  border-radius: 0.5rem;
+}
+canvas.map.pickable { cursor: crosshair; }
+canvas.map:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.where { font-weight: 600; font-size: 0.95rem; margin: 0.5rem 0; }
+
+#view-connect h2 { font-size: 1.3rem; margin-top: 0.75rem; }
+#view-connect .card-actions { margin-top: 1rem; }
 </style>
 </head>
 <body>
@@ -250,7 +336,7 @@ button.danger-link {
     </form>
   </section>
 
-  <!-- Profile & vehicle -->
+  <!-- Step 1 of setup: profile & vehicle -->
   <section id="view-profile" hidden>
     <h2 id="profile-title">Set up your profile</h2>
     <p class="muted">Your vehicle's size decides which spots you're matched with — a spot only fits you if the car leaving it is about as long as yours.</p>
@@ -283,43 +369,56 @@ button.danger-link {
         </div>
       </fieldset>
 
-      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or claimed, because those were matched to your current details.</p>
+      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or been matched with, because those were based on your current details.</p>
       <button type="submit" class="primary">Save</button>
       <button type="button" id="btn-profile-cancel" class="link" hidden>Cancel</button>
     </form>
   </section>
 
-  <!-- Main app -->
-  <section id="view-app" hidden>
-    <div id="my-spot-card" class="card mine" hidden></div>
+  <!-- Step 2 of setup: where you want to park, and how far you'll walk -->
+  <section id="view-area" hidden>
+    <h2>Where do you want to park?</h2>
+    <p class="muted">Drop a pin where you'd like to end up — home, for most people. You'll only be lined up with spots within walking distance of it.</p>
+    <canvas id="area-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to move your pin."></canvas>
+    <p class="muted small">A simplified sketch of the neighborhood, not a street map.</p>
+    <p id="area-where" class="where" aria-live="polite"></p>
+    <form id="area-form">
+      <label>How far will you walk?
+        <input type="range" name="radius" min="1" max="10" step="1" value="4">
+      </label>
+      <p id="area-radius-text" class="muted small"></p>
+      <label class="check">
+        <input type="checkbox" name="anyDistance">
+        <span>I don't mind walking — show me spots anywhere in the neighborhood</span>
+      </label>
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="btn-area-cancel" class="link" hidden>Cancel</button>
+    </form>
+  </section>
 
-    <div id="announce-panel">
-      <h2>Leaving your spot?</h2>
-      <div class="announce-buttons">
-        <button id="btn-warming" class="primary big">🔥 Warming up now</button>
-        <button id="btn-schedule" class="big">🕐 Pick a leaving time</button>
-      </div>
-      <form id="schedule-form" hidden>
-        <label>Leaving at
-          <input type="time" name="time" required>
-        </label>
-        <label>Where's the spot? (block-level, please)
-          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-        </label>
-        <button type="submit" class="primary">Announce</button>
-      </form>
-      <form id="warming-form" hidden>
-        <label>Where's the spot? (block-level, please)
-          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-        </label>
-        <button type="submit" class="primary">Start countdown</button>
-      </form>
+  <!-- Home -->
+  <section id="view-app" hidden>
+    <div id="notice" class="notice" hidden></div>
+    <div id="my-request-card" hidden></div>
+    <div id="my-spot-card" hidden></div>
+
+    <div class="cta">
+      <button id="btn-request" class="primary big">🅿️ Find me a spot</button>
+      <button id="btn-announce" class="big">🚗 I'm leaving my spot</button>
     </div>
 
     <h2>Spots opening near you</h2>
+    <div class="area-bar">
+      <span id="area-summary"></span>
+      <button id="btn-edit-area" class="link">Change</button>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="any-distance">
+      <span>I don't mind walking</span>
+    </label>
     <label class="check">
       <input type="checkbox" id="hide-too-small" checked>
-      Hide spots too small for my car
+      <span>Hide spots too small for my car</span>
     </label>
     <div id="spot-list" class="spot-list">
       <p class="muted">Loading…</p>
@@ -329,15 +428,115 @@ button.danger-link {
 
     <div class="account-links">
       <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
+      <button id="btn-pro" class="link"></button>
       <button id="btn-logout" class="link">Sign out</button>
       <button id="btn-delete" class="link danger">Delete account</button>
     </div>
   </section>
 
+  <!-- Leaving a spot -->
+  <section id="view-announce" hidden>
+    <button type="button" class="link back" data-back>‹ Back</button>
+    <h2>I'm leaving my spot</h2>
+    <form id="announce-form">
+      <fieldset>
+        <legend>When?</legend>
+        <label class="check">
+          <input type="radio" name="mode" value="warming" checked>
+          <span id="warming-label"></span>
+        </label>
+        <label class="check">
+          <input type="radio" name="mode" value="scheduled">
+          <span>🕐 At a set time</span>
+        </label>
+        <label id="announce-time" hidden>Leaving at
+          <input type="time" name="time">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Where is your car?</legend>
+        <canvas id="announce-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to mark where your car is."></canvas>
+        <p id="announce-where" class="where" aria-live="polite"></p>
+        <label>Anything that helps find it (optional)
+          <input name="note" maxlength="80" placeholder="e.g. by the hydrant" autocomplete="off">
+        </label>
+      </fieldset>
+
+      <p id="announce-size" class="muted small"></p>
+      <button type="submit" class="primary big">Announce</button>
+    </form>
+  </section>
+
+  <!-- Requesting a spot -->
+  <section id="view-request" hidden>
+    <button type="button" class="link back" data-back>‹ Back</button>
+    <h2>Find me a spot</h2>
+    <form id="request-form">
+      <fieldset>
+        <legend>Where?</legend>
+        <label class="check">
+          <input type="radio" name="where" value="pin" checked>
+          <span id="request-pin-label"></span>
+        </label>
+        <label class="check">
+          <input type="radio" name="where" value="other">
+          <span>Somewhere else this time — tap the map</span>
+        </label>
+        <canvas id="request-map" class="map" tabindex="0" role="application" aria-label="Neighborhood map showing where we'll look for a spot."></canvas>
+        <p id="request-where" class="where" aria-live="polite"></p>
+        <label class="check">
+          <input type="checkbox" name="anyDistance">
+          <span>I don't mind walking</span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>When?</legend>
+        <label class="check">
+          <input type="radio" name="when" value="now" checked>
+          <span>I'm in the area now</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="when" value="later">
+          <span><span class="badge pro">Pro</span> I'm on my way — line one up for when I arrive</span>
+        </label>
+
+        <div id="prearrival" hidden>
+          <label>I'll arrive in about
+            <select name="arriveIn"></select>
+          </label>
+          <label>Start looking
+            <select name="lead"></select>
+          </label>
+          <p class="muted small">Ten to twenty minutes out lines up best with neighbors who are warming up their cars. The finished app would read your arrival time from your phone; in this prototype you enter it.</p>
+        </div>
+
+        <div id="pro-upsell" class="note" hidden>
+          <p>Requesting a spot before you arrive is part of <strong>SpotSwap Pro</strong>.</p>
+          <button type="button" id="btn-try-pro">Turn on Pro — free in this prototype</button>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="primary big">Find me a spot</button>
+    </form>
+  </section>
+
+  <!-- Being connected: part loading screen, part waiting room -->
+  <section id="view-connect" hidden>
+    <div id="connect-banner" class="notice warn" hidden></div>
+    <canvas id="connect-map" class="map" aria-hidden="true"></canvas>
+    <p class="muted small center">Illustration — these are not live cars.</p>
+    <h2 id="connect-title" aria-live="polite"></h2>
+    <p id="connect-sub" class="muted"></p>
+    <div id="connect-result" hidden></div>
+    <div id="connect-actions" class="card-actions"></div>
+  </section>
+
   <script>
-window.SpotVehicles = (function () {
-const module = { exports: {} };
-const process = { env: {} };
+window.SpotSwapModules = (function () {
+const definitions = {
+'vehicles': function (module, exports, require, process) {
 'use strict';
 
 // Vehicle dimensions and the spot-sizing rules.
@@ -584,78 +783,191 @@ module.exports = {
   listVehicles,
 };
 
-return module.exports;
-})();
-</script>
-<script>
-// In-browser stand-in for server/server.js + server/store.js, used only by the
-// standalone demo. It answers the app's /api/ requests from localStorage so
-// the real UI (public/app.js) runs unchanged from a single file, with no
-// server. Sizing comes from the real server/vehicles.js, inlined as
-// window.SpotVehicles.
+},
+'grid': function (module, exports, require, process) {
+'use strict';
+
+// The schematic neighborhood map.
 //
-// Demo shortcuts that the real server does NOT take: accounts and codes sit in
-// plain localStorage, and the sign-in code is handed straight to the page
-// because a file can't send email.
-(function () {
-  'use strict';
+// Every neighborhood is drawn as the same square grid of blocks. A location
+// is { x, y } in block units: avenues run north-south at x = 0..SIZE, streets
+// run east-west at y = 0..SIZE. Nothing here is a real-world coordinate — it
+// is a stand-in until a real map provider is chosen, and it means the app
+// never handles GPS positions.
+//
+// Pure JS with no require() calls: it also runs in the standalone demo.
 
-  const V = window.SpotVehicles;
-  const DB_KEY = 'spotswap.demo.db';
-  const GRACE_KEY = 'spotswap.demo.grace';
-  const SCHEDULED_TTL_MINUTES = 240;
+const SIZE = 10;
+const AVENUES = ['Ash', 'Birch', 'Cedar', 'Elm', 'Fir', 'Hazel', 'Maple', 'Oak', 'Pine', 'Spruce', 'Willow'];
+const STREETS = ['1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th', '11th'];
 
-  // Each tab keeps its own session, so each tab can be a different neighbor,
-  // while the "server" data below is shared by every tab.
-  window.SPOTSWAP_SESSION_STORAGE = window.sessionStorage;
+function fail(status, message) {
+  return Object.assign(new Error(message), { status });
+}
 
-  // ---------- change notifications (replaces the SSE stream) ----------
+const round1 = (n) => Math.round(n * 10) / 10;
+const clamp = (n) => Math.min(SIZE, Math.max(0, n));
 
-  const listeners = new Set();
-  const fire = () => listeners.forEach((fn) => fn());
-  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('spotswap-demo') : null;
-  if (channel) channel.onmessage = fire;
-  window.addEventListener('storage', (e) => {
-    if (e.key === DB_KEY) fire();
-  });
-  function notify() {
-    if (channel) channel.postMessage('change');
-    fire();
+// Cars and front doors are on streets, not in the middle of blocks, so any
+// point is moved onto the nearest street or avenue.
+function snapToStreet(input) {
+  // Number(null) and Number('') are 0, which would quietly become a real place.
+  const coordinate = (value) => (value === null || value === undefined || value === '' ? NaN : Number(value));
+  const x = coordinate(input && input.x);
+  const y = coordinate(input && input.y);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw fail(400, 'pick a location on the map');
+  }
+  let px = round1(clamp(x));
+  let py = round1(clamp(y));
+  const offAvenue = Math.abs(px - Math.round(px));
+  const offStreet = Math.abs(py - Math.round(py));
+  if (offAvenue <= offStreet) px = Math.round(px);
+  else py = Math.round(py);
+  return { x: px, y: py };
+}
+
+// Block-level description of a snapped point, e.g.
+// "Elm Ave between 3rd & 4th St" or "Elm Ave & 4th St".
+function labelFor(pos) {
+  const onAvenue = Number.isInteger(pos.x);
+  const onStreet = Number.isInteger(pos.y);
+  if (onAvenue && onStreet) return `${AVENUES[pos.x]} Ave & ${STREETS[pos.y]} St`;
+  if (onStreet) {
+    const west = Math.floor(pos.x);
+    return `${STREETS[pos.y]} St between ${AVENUES[west]} & ${AVENUES[west + 1]} Ave`;
+  }
+  const north = Math.floor(pos.y);
+  return `${AVENUES[pos.x]} Ave between ${STREETS[north]} & ${STREETS[north + 1]} St`;
+}
+
+function describe(input) {
+  const pos = snapToStreet(input);
+  return { pos, label: labelFor(pos) };
+}
+
+// Walking distance in blocks. On a street grid you walk along the streets,
+// so this is the sum of the two legs rather than a straight line.
+function blocksBetween(a, b) {
+  return round1(Math.abs(a.x - b.x) + Math.abs(a.y - b.y));
+}
+
+function definition() {
+  return { size: SIZE, avenues: AVENUES, streets: STREETS };
+}
+
+module.exports = { SIZE, snapToStreet, labelFor, describe, blocksBetween, definition };
+
+},
+'core': function (module, exports, require, process) {
+'use strict';
+
+// SpotSwap's rules: accounts, announcements, requests, matching and Kudos.
+//
+// Nothing in here is specific to Node or to a browser. Ids, hashing, the
+// clock and logging are passed in, and all data lives in one plain-JSON
+// `state` object. The server keeps that object in memory (server/store.js);
+// the standalone demo keeps it in localStorage and runs this same file.
+//
+// Vocabulary: the person leaving a spot is the "leaver", the person taking it
+// is the "taker", and a leaver and taker matched on one spot are a "swap".
+
+const vehicles = require('./vehicles');
+const grid = require('./grid');
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+const DEFAULT_CONFIG = {
+  // Announcements
+  gracePeriodMinutes: 15, // the "warming up" window
+  scheduledTtlMinutes: 240, // how far ahead a departure may be scheduled
+  confirmWindowMinutes: 15, // after the leaving time, how long a matched swap waits to be confirmed
+
+  // Matching
+  maxWaitMinutes: 20, // longest a taker is asked to wait for the car to leave
+  maxHoldMinutes: 5, // longest a spot may sit empty before its taker arrives
+  requestTtlMinutes: 45, // how long a request keeps looking past its arrival time
+  maxArriveMinutes: 90, // furthest-ahead pre-arrival request
+  leadMinutesOptions: [10, 15, 20], // "start looking when I'm N minutes away"
+  defaultRadiusBlocks: 4,
+  maxRadiusBlocks: 10,
+
+  // Sign-in. Together these bound guessing to
+  // loginCodeMaxPerHour x loginCodeMaxAttempts tries per hour per email,
+  // out of a million possible codes.
+  loginCodeTtlMinutes: 10,
+  loginCodeResendSeconds: 30,
+  loginCodeMaxAttempts: 5,
+  loginCodeMaxPerHour: 5,
+  sessionTtlDays: 30,
+  streamTicketTtlSeconds: 60,
+};
+
+// How a candidate spot is scored for a request; lower is better. One block is
+// about a minute's walk, so everything is expressed in rough minutes.
+const COST_PER_BLOCK = 1;
+const COST_PER_MINUTE_OFF = 0.5; // waiting for the car, or the spot sitting empty
+const COST_TIGHT_FIT = 2;
+
+const LOST_REASONS = ['non-app', 'app-user', 'unknown'];
+
+function emptyState() {
+  return {
+    users: {}, // id -> account
+    emailIndex: {}, // email -> user id
+    loginCodes: {}, // email -> { hash, expiresAt, attempts, sentAt }
+    codeRequests: {}, // email -> [times a code was requested in the last hour]
+    sessions: {}, // hash(token) -> { userId, expiresAt }
+    streamTickets: {}, // ticket -> { userId, expiresAt }
+    spots: {}, // id -> announcement
+    requests: {}, // id -> request for a spot
+  };
+}
+
+function fail(status, message, code) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+// deps: { now, randomId, randomToken, randomCode, hash, safeEqual, log, onChange }
+function createCore(deps, overrides) {
+  const config = Object.assign({}, DEFAULT_CONFIG, overrides);
+  // Someone in the area must be able to take a spot the moment its owner
+  // starts warming up, however long the grace period has been set to.
+  config.maxWaitMinutes = Math.max(config.maxWaitMinutes, config.gracePeriodMinutes + 5);
+  const core = { config, state: emptyState() };
+  const S = () => core.state;
+  const now = () => deps.now();
+  const touch = (neighborhood) => {
+    if (neighborhood) deps.onChange(neighborhood);
+  };
+
+  const spotOf = (userId) => Object.values(S().spots).find((s) => s.userId === userId) || null;
+  const requestOf = (userId) => Object.values(S().requests).find((r) => r.userId === userId) || null;
+
+  // Anonymous lifecycle log: the raw material for tuning the grace period,
+  // the sizing margin and the matching weights. No ids, emails or locations.
+  function logSpot(event, spot, extra) {
+    deps.log(Object.assign({
+      event, // created | claimed | released | completed | lost | cancelled | withdrawn | expired | timed-out
+      mode: spot.mode,
+      neighborhood: spot.neighborhood,
+      sizeClass: spot.sizeClass,
+      gracePeriodMinutes: config.gracePeriodMinutes,
+      msSinceCreated: now() - spot.createdAt,
+      wasClaimed: !!spot.claimedBy,
+      claimFit: spot.claimFit || null,
+    }, extra));
   }
 
-  // ---------- storage ----------
-
-  const uid = () => Math.random().toString(36).slice(2, 12);
-
-  function save(db) {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
+  // One notice per user: the latest thing that happened to them while they
+  // weren't the one acting. The app shows it until it is dismissed.
+  function setNotice(user, kind, data) {
+    user.notice = Object.assign({ id: deps.randomId(), kind, at: now() }, data);
   }
 
-  function load() {
-    let db = null;
-    try {
-      db = JSON.parse(localStorage.getItem(DB_KEY));
-    } catch {
-      /* start fresh */
-    }
-    if (!db || !db.users) db = { users: {}, sessions: {}, codes: {}, spots: [] };
-    const now = Date.now();
-    const live = db.spots.filter((s) => s.expiresAt > now); // TTL sweep on read
-    if (live.length !== db.spots.length) {
-      db.spots = live;
-      save(db);
-    }
-    return db;
-  }
-
-  function graceMinutes() {
-    const n = Number(localStorage.getItem(GRACE_KEY));
-    return n >= 1 && n <= 60 ? n : 15;
-  }
-
-  function fail(status, message, code) {
-    return Object.assign(new Error(message), { status, code });
-  }
+  // ---------- accounts & sign-in ----------
 
   function normalizeEmail(email) {
     const value = String(email || '').trim().toLowerCase();
@@ -669,212 +981,1024 @@ return module.exports;
     return String(n || '').toLowerCase().trim().replace(/\s+/g, '-').slice(0, 60);
   }
 
-  const profileComplete = (u) => !!(u.name && u.neighborhood && u.vehicle);
+  // Step 1 of sign-in. Returns the plain code so the caller can deliver it;
+  // only its hash is kept. Behaves the same whether or not an account exists,
+  // so it can't be used to discover who has signed up.
+  function requestLoginCode(rawEmail) {
+    const email = normalizeEmail(rawEmail);
+    const t = now();
+    const existing = S().loginCodes[email];
+    if (existing && t - existing.sentAt < config.loginCodeResendSeconds * 1000) {
+      throw fail(429, 'a code was just sent — wait a moment before requesting another');
+    }
+    const recent = (S().codeRequests[email] || []).filter((sentAt) => t - sentAt < HOUR);
+    if (recent.length >= config.loginCodeMaxPerHour) {
+      throw fail(429, 'too many codes requested for this email — try again in an hour');
+    }
+    recent.push(t);
+    S().codeRequests[email] = recent;
 
-  function selfView(u) {
-    return { id: u.id, email: u.email, name: u.name, neighborhood: u.neighborhood, vehicle: u.vehicle, profileComplete: profileComplete(u) };
-  }
-
-  function spotView(s, viewer) {
-    const mine = s.userId === viewer.id;
-    const fit = mine || !viewer.vehicle ? null : V.fitFor(s.vehicleLengthM, viewer.vehicle.lengthM);
-    return {
-      id: s.id, car: s.car, sizeClass: s.sizeClass, vehicleLengthM: s.vehicleLengthM,
-      ownerName: s.ownerName, locationText: s.locationText, mode: s.mode,
-      leavingAt: s.leavingAt, expiresAt: s.expiresAt, status: s.status, claimerName: s.claimerName,
-      isMine: mine, claimedByMe: s.claimedBy === viewer.id,
-      fit: fit ? fit.fit : null, extraM: fit ? fit.extraM : null,
+    const code = deps.randomCode();
+    S().loginCodes[email] = {
+      hash: deps.hash(`${email}:${code}`),
+      expiresAt: t + config.loginCodeTtlMinutes * MINUTE,
+      attempts: 0,
+      sentAt: t,
     };
+    return { email, code };
   }
 
-  function releaseUserState(db, userId) {
-    db.spots = db.spots.filter((s) => s.userId !== userId);
-    for (const s of db.spots) {
-      if (s.claimedBy === userId) {
-        s.claimedBy = null;
-        s.claimerName = null;
-        s.status = 'open';
+  // Step 2 of sign-in. Creates the account on first use.
+  function verifyLoginCode(rawEmail, rawCode) {
+    const email = normalizeEmail(rawEmail);
+    const entry = S().loginCodes[email];
+    if (!entry || entry.expiresAt <= now()) {
+      delete S().loginCodes[email];
+      throw fail(401, 'that code is incorrect or has expired');
+    }
+    entry.attempts += 1;
+    if (entry.attempts > config.loginCodeMaxAttempts) {
+      delete S().loginCodes[email];
+      throw fail(429, 'too many attempts — request a new code');
+    }
+    if (!deps.safeEqual(deps.hash(`${email}:${String(rawCode || '').trim()}`), entry.hash)) {
+      throw fail(401, 'that code is incorrect or has expired');
+    }
+    delete S().loginCodes[email]; // single use
+
+    let user = S().users[S().emailIndex[email]];
+    const isNew = !user;
+    if (!user) {
+      user = {
+        id: deps.randomId(),
+        email,
+        name: '',
+        neighborhood: '',
+        vehicle: null,
+        pin: null, // where they want to park, on the neighborhood grid
+        pinLabel: '',
+        radiusBlocks: config.defaultRadiusBlocks,
+        anyDistance: false, // "I don't mind walking"
+        pro: false,
+        kudos: 0,
+        notice: null,
+        createdAt: now(),
+      };
+      S().users[user.id] = user;
+      S().emailIndex[email] = user.id;
+    }
+
+    const token = deps.randomToken();
+    S().sessions[deps.hash(token)] = { userId: user.id, expiresAt: now() + config.sessionTtlDays * DAY };
+    return { token, user, isNew };
+  }
+
+  function getUserByToken(token) {
+    if (!token) return null;
+    const key = deps.hash(token);
+    const session = S().sessions[key];
+    if (!session) return null;
+    if (session.expiresAt <= now()) {
+      delete S().sessions[key];
+      return null;
+    }
+    return S().users[session.userId] || null;
+  }
+
+  function revokeSession(token) {
+    if (token) delete S().sessions[deps.hash(token)];
+  }
+
+  // EventSource can't send headers, so the live stream is opened with a
+  // single-use, short-lived ticket instead of putting the session token in a URL.
+  function createStreamTicket(user) {
+    const ticket = deps.randomToken();
+    S().streamTickets[ticket] = { userId: user.id, expiresAt: now() + config.streamTicketTtlSeconds * 1000 };
+    return ticket;
+  }
+
+  function redeemStreamTicket(ticket) {
+    const entry = S().streamTickets[ticket];
+    delete S().streamTickets[ticket];
+    if (!entry || entry.expiresAt <= now()) return null;
+    return S().users[entry.userId] || null;
+  }
+
+  function isProfileComplete(user) {
+    return !!(user && user.name && user.neighborhood && user.vehicle && user.pin);
+  }
+
+  function requireProfile(user) {
+    if (!isProfileComplete(user)) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
+  }
+
+  // Withdraws everything a user has in play — their announcement and their
+  // request — because their vehicle or neighborhood changed, or they are leaving.
+  function releaseUserState(user) {
+    const spot = spotOf(user.id);
+    if (spot) withdrawSpot(spot, user.id);
+    const request = requestOf(user.id);
+    if (request) dropRequest(request, user);
+  }
+
+  function updateProfile(user, input) {
+    const name = String((input && input.name) || '').trim().slice(0, 40);
+    const neighborhood = normalizeNeighborhood(input && input.neighborhood);
+    if (!name) throw fail(400, 'display name is required');
+    if (!neighborhood) throw fail(400, 'neighborhood is required');
+    const vehicle = vehicles.resolveVehicle((input && input.vehicle) || {});
+
+    // A different car or neighborhood can invalidate a spot or a match.
+    releaseUserState(user);
+    if (neighborhood !== user.neighborhood) {
+      user.pin = null; // the pin was a place on the old neighborhood's map
+      user.pinLabel = '';
+    }
+    user.name = name;
+    user.neighborhood = neighborhood;
+    user.vehicle = vehicle;
+    return user;
+  }
+
+  // The saved pin, how far from it the user will walk, and whether distance
+  // matters to them at all.
+  function updateArea(user, input) {
+    if (!user.neighborhood) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
+    const pin = grid.snapToStreet(input && input.pin);
+    const radius = Math.round(Number(input && input.radiusBlocks));
+    if (!(radius >= 1 && radius <= config.maxRadiusBlocks)) {
+      throw fail(400, `radius must be between 1 and ${config.maxRadiusBlocks} blocks`);
+    }
+    user.pin = pin;
+    user.pinLabel = grid.labelFor(pin);
+    user.radiusBlocks = radius;
+    user.anyDistance = !!(input && input.anyDistance);
+
+    // A search that follows the saved pin moves with it.
+    const request = requestOf(user.id);
+    if (request && request.usesSavedPin && request.status !== 'matched') {
+      request.center = pin;
+      request.centerLabel = user.pinLabel;
+      request.radiusBlocks = user.anyDistance ? null : radius;
+      runMatching(user.neighborhood);
+    }
+    touch(user.neighborhood);
+    return user;
+  }
+
+  // Prototype switch: there is no billing behind Pro yet.
+  function setPro(user, on) {
+    user.pro = !!on;
+    return user;
+  }
+
+  function deleteAccount(user) {
+    releaseUserState(user);
+    for (const [key, session] of Object.entries(S().sessions)) {
+      if (session.userId === user.id) delete S().sessions[key];
+    }
+    for (const [ticket, entry] of Object.entries(S().streamTickets)) {
+      if (entry.userId === user.id) delete S().streamTickets[ticket];
+    }
+    delete S().loginCodes[user.email];
+    delete S().codeRequests[user.email];
+    delete S().emailIndex[user.email];
+    delete S().users[user.id];
+  }
+
+  function dismissNotice(user, noticeId) {
+    if (user.notice && user.notice.id === noticeId) user.notice = null;
+  }
+
+  // ---------- matching ----------
+
+  // Can this request take this spot? Returns null, or how good the match is.
+  function eligible(request, spot, taker, t) {
+    if (spot.neighborhood !== request.neighborhood) return null;
+    if (spot.claimedBy || spot.userId === request.userId || spot.expiresAt <= t) return null;
+
+    const { fit } = vehicles.fitFor(spot.vehicleLengthM, taker.vehicle.lengthM);
+    if (fit === 'too-big') return null;
+
+    const distance = grid.blocksBetween(request.center, spot.pos);
+    if (request.radiusBlocks !== null && distance > request.radiusBlocks) return null;
+
+    // Positive: the taker waits for the car to leave. Negative: the spot sits
+    // empty until the taker arrives, where anyone could take it.
+    const waitMinutes = (spot.leavingAt - Math.max(request.arriveAt, t)) / MINUTE;
+    if (waitMinutes > config.maxWaitMinutes || -waitMinutes > config.maxHoldMinutes) return null;
+
+    const cost =
+      distance * COST_PER_BLOCK +
+      Math.abs(waitMinutes) * COST_PER_MINUTE_OFF +
+      (fit === 'tight' ? COST_TIGHT_FIT : 0);
+    return { fit, distance, cost };
+  }
+
+  // People waiting in a neighborhood, in the order they are served: anyone
+  // who lost a spot through no fault of their own first, then first come.
+  function queueFor(neighborhood) {
+    return Object.values(S().requests)
+      .filter((r) => r.neighborhood === neighborhood && r.status === 'searching')
+      .sort((a, b) => b.priority - a.priority || a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+  }
+
+  function connect(request, spot, taker, fit, via) {
+    spot.claimedBy = taker.id;
+    spot.claimerName = taker.name;
+    spot.claimFit = fit;
+    spot.status = 'claimed';
+    request.status = 'matched';
+    request.spotId = spot.id;
+    logSpot('claimed', spot, {
+      via, // request | manual
+      rerouted: request.rerouted,
+      distanceBlocks: grid.blocksBetween(request.center, spot.pos),
+      preArrival: request.arriveAt - request.createdAt >= MINUTE,
+    });
+  }
+
+  // Gives each waiting request, in queue order, the best open spot it can
+  // take. Returns how many swaps were made.
+  function runMatching(neighborhood) {
+    const t = now();
+    let made = 0;
+    for (const request of queueFor(neighborhood)) {
+      const taker = S().users[request.userId];
+      if (!taker || !taker.vehicle) continue;
+      let best = null;
+      for (const spot of Object.values(S().spots)) {
+        const match = eligible(request, spot, taker, t);
+        if (match && (!best || match.cost < best.cost)) best = Object.assign({ spot }, match);
+      }
+      if (best) {
+        connect(request, best.spot, taker, best.fit, 'request');
+        made += 1;
       }
     }
+    return made;
   }
 
-  function buildSpot(owner, { mode, leavingAt, locationText }) {
-    const now = Date.now();
-    const grace = graceMinutes() * 60000;
+  // ---------- announcements (the leaver's side) ----------
+
+  function createAnnouncement(user, input) {
+    requireProfile(user);
+    const { mode, leavingAt, pos, note } = input || {};
+    const t = now();
+    const where = grid.snapToStreet(pos);
+
     let leaving, expires;
     if (mode === 'warming') {
-      leaving = now + grace;
+      leaving = t + config.gracePeriodMinutes * MINUTE;
       expires = leaving;
     } else {
       leaving = Number(leavingAt);
-      if (!Number.isFinite(leaving) || leaving <= now) throw fail(400, 'leavingAt must be a future timestamp');
-      if (leaving - now > SCHEDULED_TTL_MINUTES * 60000) throw fail(400, `leavingAt must be within ${SCHEDULED_TTL_MINUTES} minutes`);
-      expires = leaving + grace;
+      if (!Number.isFinite(leaving) || leaving <= t) throw fail(400, 'leavingAt must be a future timestamp');
+      if (leaving - t > config.scheduledTtlMinutes * MINUTE) {
+        throw fail(400, `leavingAt must be within ${config.scheduledTtlMinutes} minutes`);
+      }
+      // Keep it visible through the grace window after the stated time.
+      expires = leaving + config.gracePeriodMinutes * MINUTE;
     }
-    return {
-      id: uid(), userId: owner.id, bot: !!owner.bot, neighborhood: owner.neighborhood,
-      car: owner.vehicle.label, vehicleLengthM: owner.vehicle.lengthM, sizeClass: owner.vehicle.sizeClass,
-      ownerName: owner.name, locationText: String(locationText || '').slice(0, 100),
+
+    // One announcement per user: a new one replaces the old one.
+    const previous = spotOf(user.id);
+    if (previous) withdrawSpot(previous, user.id);
+
+    const spot = {
+      id: deps.randomId(),
+      userId: user.id,
+      neighborhood: user.neighborhood,
+      car: user.vehicle.label,
+      vehicleLengthM: user.vehicle.lengthM,
+      sizeClass: user.vehicle.sizeClass,
+      ownerName: user.name,
+      pos: where,
+      locationLabel: grid.labelFor(where), // block-level, derived from the pin
+      note: String(note || '').trim().slice(0, 80),
       mode: mode === 'warming' ? 'warming' : 'scheduled',
-      leavingAt: leaving, expiresAt: expires, createdAt: now,
-      claimedBy: null, claimerName: null, status: 'open',
+      leavingAt: leaving,
+      expiresAt: expires, // when it stops being offered if nobody has taken it
+      createdAt: t,
+      claimedBy: null,
+      claimerName: null,
+      claimFit: null,
+      status: 'open',
+    };
+    S().spots[spot.id] = spot;
+    logSpot('created', spot);
+    runMatching(spot.neighborhood);
+    touch(spot.neighborhood);
+    return spot;
+  }
+
+  // Ends a swap that did not end in a handoff — the spot was taken by someone
+  // else, or the leaver cancelled. Nobody earns Kudos. The taker is not at
+  // fault, so they go to the front of the line and are re-matched at once if
+  // another spot suits them.
+  function endWithoutHandoff(spot, { event, noticeKind, by, reason, actorId }) {
+    const leaver = S().users[spot.userId];
+    const taker = spot.claimedBy ? S().users[spot.claimedBy] : null;
+    const request = taker ? requestOf(taker.id) : null;
+
+    logSpot(event, spot, { reason: reason || null, reportedBy: by });
+    delete S().spots[spot.id];
+
+    let rerouted = null;
+    if (request && request.spotId === spot.id) {
+      request.status = 'searching';
+      request.spotId = null;
+      request.priority = 1;
+      request.rerouted = true;
+      request.expiresAt = Math.max(request.expiresAt, now() + config.requestTtlMinutes * MINUTE);
+      runMatching(spot.neighborhood);
+      rerouted = request.status === 'matched' ? 'matched' : 'queued';
+    }
+
+    const about = { by, reason: reason || null, location: spot.locationLabel };
+    if (taker && taker.id !== actorId) {
+      setNotice(taker, noticeKind, Object.assign({ role: 'taker', buddy: leaver ? leaver.name : '', rerouted }, about));
+    }
+    if (leaver && leaver.id !== actorId) {
+      setNotice(leaver, noticeKind, Object.assign({ role: 'leaver', buddy: taker ? taker.name : '', rerouted: null }, about));
+    }
+    touch(spot.neighborhood);
+    return { rerouted, buddy: taker ? taker.name : null };
+  }
+
+  // The leaver takes their announcement down.
+  function withdrawSpot(spot, actorId) {
+    if (spot.claimedBy) {
+      return endWithoutHandoff(spot, { event: 'cancelled', noticeKind: 'swap-cancelled', by: 'leaver', actorId });
+    }
+    logSpot('withdrawn', spot);
+    delete S().spots[spot.id];
+    touch(spot.neighborhood);
+    return { rerouted: null, buddy: null };
+  }
+
+  function findSwap(user, spotId) {
+    const spot = S().spots[spotId];
+    if (!spot) throw fail(404, 'that spot is no longer listed');
+    const role = spot.userId === user.id ? 'leaver' : spot.claimedBy === user.id ? 'taker' : null;
+    if (!role) throw fail(403, 'only the two people in this swap can do that');
+    return { spot, role };
+  }
+
+  // The handoff worked. Either person can confirm it; both earn a Kudos.
+  // A leaver can also use this to say they have left when nobody was matched,
+  // which simply ends the announcement.
+  function completeSwap(user, spotId) {
+    const { spot, role } = findSwap(user, spotId);
+    const swapped = !!spot.claimedBy;
+    if (swapped) {
+      const leaver = S().users[spot.userId];
+      const taker = S().users[spot.claimedBy];
+      for (const [person, buddy, personRole] of [[leaver, taker, 'leaver'], [taker, leaver, 'taker']]) {
+        if (!person) continue;
+        person.kudos = (person.kudos || 0) + 1;
+        setNotice(person, 'swap-completed', { role: personRole, buddy: buddy ? buddy.name : '', kudos: person.kudos });
+      }
+      const request = requestOf(spot.claimedBy);
+      if (request && request.spotId === spot.id) delete S().requests[request.id];
+      logSpot('completed', spot, { confirmedBy: role });
+    } else {
+      logSpot('withdrawn', spot, { reason: 'left' });
+    }
+    delete S().spots[spot.id]; // gone the moment it's done
+    touch(spot.neighborhood);
+    return { swapped, kudos: user.kudos || 0 };
+  }
+
+  // Someone other than the matched taker ended up in the spot.
+  function reportLost(user, spotId, reason) {
+    const { spot, role } = findSwap(user, spotId);
+    return endWithoutHandoff(spot, {
+      event: 'lost',
+      noticeKind: 'spot-lost',
+      by: role,
+      reason: LOST_REASONS.includes(reason) ? reason : 'unknown',
+      actorId: user.id,
+    });
+  }
+
+  function cancelAnnouncement(user, spotId) {
+    const spot = S().spots[spotId];
+    if (!spot) return { rerouted: null, buddy: null };
+    if (spot.userId !== user.id) throw fail(403, 'only the person leaving can cancel this');
+    return withdrawSpot(spot, user.id);
+  }
+
+  // ---------- requests (the taker's side) ----------
+
+  function newRequest(user, { center, usesSavedPin, radiusBlocks, arriveAt, activeAt }) {
+    const t = now();
+    const request = {
+      id: deps.randomId(),
+      userId: user.id,
+      neighborhood: user.neighborhood,
+      center,
+      centerLabel: grid.labelFor(center),
+      usesSavedPin,
+      radiusBlocks, // null means any distance
+      arriveAt, // when the taker expects to be there
+      activeAt, // when matching may begin (later than now for a delayed pre-arrival)
+      createdAt: t,
+      expiresAt: Math.max(arriveAt, t) + config.requestTtlMinutes * MINUTE,
+      priority: 0, // 1 after losing a spot through no fault of their own
+      rerouted: false,
+      status: activeAt > t ? 'scheduled' : 'searching', // then 'matched'
+      spotId: null,
+    };
+    S().requests[request.id] = request;
+    return request;
+  }
+
+  // "Find me a spot." input.center is a one-off place to search around;
+  // without it the saved pin is used. arriveInMinutes > 0 is a pre-arrival
+  // request (Pro); startWhenMinutesAway delays matching until the taker is
+  // that close.
+  function createRequest(user, input) {
+    requireProfile(user);
+    input = input || {};
+    if (requestOf(user.id)) throw fail(409, 'you already have a request in progress', 'REQUEST_EXISTS');
+
+    const usesSavedPin = !input.center;
+    const center = usesSavedPin ? user.pin : grid.snapToStreet(input.center);
+    const anyDistance = input.anyDistance === undefined ? user.anyDistance : !!input.anyDistance;
+
+    const arriveIn = Number(input.arriveInMinutes) || 0;
+    if (arriveIn < 0 || arriveIn > config.maxArriveMinutes) {
+      throw fail(400, `arrival must be within ${config.maxArriveMinutes} minutes`);
+    }
+    if (arriveIn > 0 && !user.pro) {
+      throw fail(403, 'requesting a spot before you arrive is a Pro feature', 'PRO_REQUIRED');
+    }
+    const lead = Number(input.startWhenMinutesAway) || 0;
+    if (lead && !config.leadMinutesOptions.includes(lead)) {
+      throw fail(400, `start looking ${config.leadMinutesOptions.join(', ')} minutes away, or right away`);
+    }
+
+    const t = now();
+    const arriveAt = t + arriveIn * MINUTE;
+    const request = newRequest(user, {
+      center,
+      usesSavedPin,
+      radiusBlocks: anyDistance ? null : user.radiusBlocks,
+      arriveAt,
+      activeAt: lead && arriveIn > lead ? arriveAt - lead * MINUTE : t,
+    });
+    deps.log({
+      event: 'request-created',
+      neighborhood: request.neighborhood,
+      preArrivalMinutes: arriveIn,
+      leadMinutes: lead || null,
+      radiusBlocks: request.radiusBlocks,
+    });
+    runMatching(user.neighborhood);
+    touch(user.neighborhood);
+    return request;
+  }
+
+  // Taking a specific spot from the list. Recorded as a matched request, so a
+  // hand-picked spot gets the same protection if it is lost.
+  function claimAnnouncement(user, spotId) {
+    requireProfile(user);
+    const t = now();
+    const spot = S().spots[spotId];
+    if (!spot || spot.neighborhood !== user.neighborhood || (!spot.claimedBy && spot.expiresAt <= t)) {
+      throw fail(404, 'that spot is no longer available');
+    }
+    if (spot.userId === user.id) throw fail(400, "you can't claim your own spot");
+    if (spot.claimedBy === user.id) return spot;
+    if (spot.claimedBy) throw fail(409, 'spot already claimed');
+
+    const { fit } = vehicles.fitFor(spot.vehicleLengthM, user.vehicle.lengthM);
+    if (fit === 'too-big') {
+      throw fail(409, `this spot is too small for your ${user.vehicle.make} ${user.vehicle.model}`, 'TOO_SMALL');
+    }
+
+    let request = requestOf(user.id);
+    if (request && request.status === 'matched') {
+      throw fail(409, 'you already have a spot lined up — cancel it first', 'ALREADY_MATCHED');
+    }
+    if (!request) {
+      request = newRequest(user, {
+        center: user.pin,
+        usesSavedPin: true,
+        radiusBlocks: user.anyDistance ? null : user.radiusBlocks,
+        arriveAt: t,
+        activeAt: t,
+      });
+    }
+    connect(request, spot, user, fit, 'manual');
+    touch(spot.neighborhood);
+    return spot;
+  }
+
+  // The taker gives up their request. If they were matched, the spot goes
+  // back on offer and the next person in line may get it.
+  function dropRequest(request, user) {
+    delete S().requests[request.id];
+    const spot = request.spotId ? S().spots[request.spotId] : null;
+    if (spot && spot.claimedBy === user.id) {
+      spot.claimedBy = null;
+      spot.claimerName = null;
+      spot.claimFit = null;
+      spot.status = 'open';
+      logSpot('released', spot);
+      const leaver = S().users[spot.userId];
+      if (leaver) {
+        setNotice(leaver, 'swap-cancelled', {
+          role: 'leaver', by: 'taker', reason: null, location: spot.locationLabel, buddy: user.name, rerouted: null,
+        });
+      }
+      runMatching(spot.neighborhood);
+    }
+    touch(request.neighborhood);
+  }
+
+  function cancelRequest(user) {
+    const request = requestOf(user.id);
+    if (request) dropRequest(request, user);
+    return { cancelled: !!request };
+  }
+
+  // ---------- time passing ----------
+
+  // A matched swap that nobody confirmed. We can't tell how it went, so no
+  // Kudos, and both people are told.
+  function timeOutSwap(spot) {
+    const leaver = S().users[spot.userId];
+    const taker = S().users[spot.claimedBy];
+    const request = taker ? requestOf(taker.id) : null;
+    if (request && request.spotId === spot.id) delete S().requests[request.id];
+    if (leaver) setNotice(leaver, 'swap-timed-out', { role: 'leaver', buddy: taker ? taker.name : '' });
+    if (taker) setNotice(taker, 'swap-timed-out', { role: 'taker', buddy: leaver ? leaver.name : '' });
+    logSpot('timed-out', spot);
+    delete S().spots[spot.id];
+  }
+
+  // Run regularly. Deletion is the default state of everything short-lived.
+  // Returns true if anything changed.
+  function sweep() {
+    const t = now();
+    const touched = new Set();
+    let dirty = false;
+
+    for (const spot of Object.values(S().spots)) {
+      if (!spot.claimedBy && spot.expiresAt <= t) {
+        logSpot('expired', spot);
+        delete S().spots[spot.id];
+        touched.add(spot.neighborhood);
+      } else if (spot.claimedBy && spot.leavingAt + config.confirmWindowMinutes * MINUTE <= t) {
+        timeOutSwap(spot);
+        touched.add(spot.neighborhood);
+      }
+    }
+
+    for (const request of Object.values(S().requests)) {
+      if (request.status === 'scheduled' && request.activeAt <= t) {
+        request.status = 'searching';
+        touched.add(request.neighborhood);
+      }
+      if (request.status === 'searching' && request.expiresAt <= t) {
+        delete S().requests[request.id];
+        const user = S().users[request.userId];
+        if (user) setNotice(user, 'request-expired', {});
+        deps.log({ event: 'request-expired', neighborhood: request.neighborhood, rerouted: request.rerouted });
+        touched.add(request.neighborhood);
+      }
+    }
+
+    // Time passing alone can make a waiting request and an open spot compatible.
+    const waiting = new Set(Object.values(S().requests).filter((r) => r.status === 'searching').map((r) => r.neighborhood));
+    for (const neighborhood of waiting) {
+      if (runMatching(neighborhood)) touched.add(neighborhood);
+    }
+
+    for (const [email, entry] of Object.entries(S().loginCodes)) {
+      if (entry.expiresAt <= t) { delete S().loginCodes[email]; dirty = true; }
+    }
+    for (const [email, sent] of Object.entries(S().codeRequests)) {
+      if (sent.every((sentAt) => t - sentAt >= HOUR)) { delete S().codeRequests[email]; dirty = true; }
+    }
+    for (const [key, session] of Object.entries(S().sessions)) {
+      if (session.expiresAt <= t) { delete S().sessions[key]; dirty = true; }
+    }
+    for (const [ticket, entry] of Object.entries(S().streamTickets)) {
+      if (entry.expiresAt <= t) { delete S().streamTickets[ticket]; dirty = true; }
+    }
+
+    for (const neighborhood of touched) touch(neighborhood);
+    return dirty || touched.size > 0;
+  }
+
+  // ---------- what each person is shown ----------
+
+  // What a user sees about themselves. The email never appears anywhere else,
+  // and neither does the pin.
+  function selfView(user) {
+    return {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      neighborhood: user.neighborhood,
+      vehicle: user.vehicle,
+      pin: user.pin,
+      pinLabel: user.pinLabel,
+      radiusBlocks: user.radiusBlocks,
+      anyDistance: user.anyDistance,
+      pro: !!user.pro,
+      kudos: user.kudos || 0,
+      profileComplete: isProfileComplete(user),
     };
   }
 
-  // ---------- the API ----------
-
-  function handle(method, path, query, body, token) {
-    const db = load();
-    const route = `${method} ${path}`;
-    const me = db.users[db.sessions[token]] || null;
-    const requireUser = () => {
-      if (!me) throw fail(401, 'sign in required');
-      return me;
+  // What neighbors see about a spot, plus how it suits the viewer. Who has
+  // taken a spot is only the business of the two people in that swap.
+  function spotView(spot, viewer) {
+    const mine = spot.userId === viewer.id;
+    const takenByViewer = spot.claimedBy === viewer.id;
+    const owner = S().users[spot.userId];
+    const fit = mine || !viewer.vehicle ? null : vehicles.fitFor(spot.vehicleLengthM, viewer.vehicle.lengthM);
+    const distance = viewer.pin ? grid.blocksBetween(viewer.pin, spot.pos) : null;
+    const view = {
+      id: spot.id,
+      car: spot.car,
+      sizeClass: spot.sizeClass,
+      vehicleLengthM: spot.vehicleLengthM,
+      ownerName: spot.ownerName,
+      ownerKudos: owner ? owner.kudos || 0 : 0,
+      pos: spot.pos,
+      locationLabel: spot.locationLabel,
+      note: spot.note,
+      mode: spot.mode,
+      leavingAt: spot.leavingAt,
+      expiresAt: spot.expiresAt,
+      status: spot.status,
+      claimerName: mine || takenByViewer ? spot.claimerName : null,
+      isMine: mine,
+      claimedByMe: takenByViewer,
+      fit: fit ? fit.fit : null,
+      extraM: fit ? fit.extraM : null,
+      distanceBlocks: distance, // from the viewer's saved pin
+      inRange: distance === null || distance <= viewer.radiusBlocks,
     };
-    const requireProfile = () => {
-      if (!profileComplete(requireUser())) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
-      return me;
+    if (mine && spot.claimedBy) {
+      // The leaver may know a little about who is coming, and when.
+      const taker = S().users[spot.claimedBy];
+      const request = requestOf(spot.claimedBy);
+      view.claimerKudos = taker ? taker.kudos || 0 : 0;
+      view.claimerArriveAt = request ? request.arriveAt : null;
+    }
+    return view;
+  }
+
+  function requestView(request) {
+    const view = {
+      id: request.id,
+      status: request.status,
+      center: request.center,
+      centerLabel: request.centerLabel,
+      usesSavedPin: request.usesSavedPin,
+      radiusBlocks: request.radiusBlocks,
+      arriveAt: request.arriveAt,
+      activeAt: request.activeAt,
+      createdAt: request.createdAt,
+      expiresAt: request.expiresAt,
+      priority: request.priority > 0,
+      rerouted: request.rerouted,
+      spotId: request.spotId,
+      queuePosition: null,
+      queueLength: null,
+      spotDistanceBlocks: null, // from the place this request searched around
     };
-
-    if (route === 'GET /api/config') {
-      return { gracePeriodMinutes: graceMinutes(), spotMarginM: V.SPOT_MARGIN_M, sizeClasses: V.SIZE_CLASSES };
+    if (request.status === 'searching') {
+      const queue = queueFor(request.neighborhood);
+      view.queuePosition = queue.findIndex((r) => r.id === request.id) + 1;
+      view.queueLength = queue.length;
     }
-    if (route === 'GET /api/vehicles') return { vehicles: V.listVehicles() };
-    if (route === 'GET /api/vehicles/lookup') {
-      return { match: V.lookupVehicle(query.get('make'), query.get('model')) };
+    const spot = request.spotId ? S().spots[request.spotId] : null;
+    if (spot) view.spotDistanceBlocks = grid.blocksBetween(request.center, spot.pos);
+    return view;
+  }
+
+  // Everything one user's screen needs, in one read.
+  function stateFor(user) {
+    const spots = !user.neighborhood ? [] : Object.values(S().spots)
+      .filter((s) => s.neighborhood === user.neighborhood)
+      .sort((a, b) => a.leavingAt - b.leavingAt)
+      .map((s) => spotView(s, user));
+    const request = requestOf(user.id);
+    return {
+      user: selfView(user),
+      spots,
+      request: request ? requestView(request) : null,
+      notice: user.notice || null,
+    };
+  }
+
+  return Object.assign(core, {
+    requestLoginCode,
+    verifyLoginCode,
+    getUserByToken,
+    revokeSession,
+    createStreamTicket,
+    redeemStreamTicket,
+    isProfileComplete,
+    updateProfile,
+    updateArea,
+    setPro,
+    deleteAccount,
+    dismissNotice,
+    createAnnouncement,
+    completeSwap,
+    reportLost,
+    cancelAnnouncement,
+    createRequest,
+    claimAnnouncement,
+    cancelRequest,
+    runMatching,
+    sweep,
+    selfView,
+    spotView,
+    requestView,
+    stateFor,
+  });
+}
+
+module.exports = { createCore, emptyState, DEFAULT_CONFIG, LOST_REASONS };
+
+},
+'api': function (module, exports, require, process) {
+'use strict';
+
+// The JSON API, as a function from a request description to a response
+// description. It knows nothing about HTTP sockets: server/server.js feeds it
+// real requests, and the standalone demo feeds it intercepted fetch() calls,
+// so both behave identically.
+//
+// Pure JS: no Node APIs.
+
+const vehicles = require('./vehicles');
+const grid = require('./grid');
+
+function fail(status, message, code) {
+  return Object.assign(new Error(message), { status, code });
+}
+
+// options.sendLoginCode(email, code): delivers a sign-in code.
+// options.showLoginCodes: also hand the code to the browser (development and
+// the standalone demo only).
+function createApi(core, options) {
+  function requireUser(token) {
+    const user = core.getUserByToken(token);
+    if (!user) throw fail(401, 'sign in required');
+    return user;
+  }
+
+  // request: { method, path, query: URLSearchParams, body: object, token }
+  async function route({ method, path, query, body, token }) {
+    const name = `${method} ${path}`;
+    const ok = (payload, status) => ({ status: status || 200, body: payload });
+
+    if (name === 'GET /api/config') {
+      const c = core.config;
+      return ok({
+        gracePeriodMinutes: c.gracePeriodMinutes,
+        spotMarginM: vehicles.SPOT_MARGIN_M,
+        sizeClasses: vehicles.SIZE_CLASSES,
+        grid: grid.definition(),
+        defaultRadiusBlocks: c.defaultRadiusBlocks,
+        maxRadiusBlocks: c.maxRadiusBlocks,
+        maxArriveMinutes: c.maxArriveMinutes,
+        leadMinutesOptions: c.leadMinutesOptions,
+        maxWaitMinutes: c.maxWaitMinutes,
+      });
     }
 
-    if (route === 'POST /api/auth/request') {
-      const email = normalizeEmail(body.email);
-      const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
-      db.codes[email] = { code, expiresAt: Date.now() + 10 * 60000 };
-      save(db);
-      return { ok: true, devCode: code };
+    // ---------- public reference data ----------
+
+    if (name === 'GET /api/vehicles') return ok({ vehicles: vehicles.listVehicles() });
+
+    if (name === 'GET /api/vehicles/lookup') {
+      return ok({ match: vehicles.lookupVehicle(query.get('make'), query.get('model')) });
     }
 
-    if (route === 'POST /api/auth/verify') {
-      const email = normalizeEmail(body.email);
-      const entry = db.codes[email];
-      if (!entry || entry.expiresAt <= Date.now() || entry.code !== String(body.code || '').trim()) {
-        throw fail(401, 'that code is incorrect or has expired');
-      }
-      delete db.codes[email];
-      let user = Object.values(db.users).find((u) => u.email === email);
-      if (!user) {
-        user = { id: uid(), email, name: '', neighborhood: '', vehicle: null };
-        db.users[user.id] = user;
-      }
-      const newToken = uid() + uid();
-      db.sessions[newToken] = user.id;
-      save(db);
-      return { token: newToken, user: selfView(user) };
+    // Turns a tap on the map into a street location and its block-level name.
+    if (name === 'GET /api/grid/describe') {
+      return ok(grid.describe({ x: query.get('x'), y: query.get('y') }));
     }
 
-    if (route === 'POST /api/auth/logout') {
-      delete db.sessions[token];
-      save(db);
-      return { ok: true };
+    // ---------- passwordless sign-in ----------
+
+    if (name === 'POST /api/auth/request') {
+      const { email, code } = core.requestLoginCode(body.email);
+      await options.sendLoginCode(email, code);
+      return ok(Object.assign({ ok: true }, options.showLoginCodes ? { devCode: code } : {}));
     }
 
-    if (route === 'GET /api/me') return { user: selfView(requireUser()) };
-
-    if (route === 'PUT /api/me') {
-      requireUser();
-      const name = String(body.name || '').trim().slice(0, 40);
-      const neighborhood = normalizeNeighborhood(body.neighborhood);
-      if (!name) throw fail(400, 'display name is required');
-      if (!neighborhood) throw fail(400, 'neighborhood is required');
-      const vehicle = V.resolveVehicle(body.vehicle || {});
-      releaseUserState(db, me.id);
-      Object.assign(me, { name, neighborhood, vehicle });
-      save(db);
-      notify();
-      return { user: selfView(me) };
+    if (name === 'POST /api/auth/verify') {
+      const result = core.verifyLoginCode(body.email, body.code);
+      return ok({ token: result.token, user: core.selfView(result.user) });
     }
 
-    if (route === 'DELETE /api/me') {
-      requireUser();
-      releaseUserState(db, me.id);
-      for (const [key, userId] of Object.entries(db.sessions)) {
-        if (userId === me.id) delete db.sessions[key];
-      }
-      delete db.users[me.id];
-      save(db);
-      notify();
-      return { ok: true };
+    if (name === 'POST /api/auth/logout') {
+      core.revokeSession(token);
+      return ok({ ok: true });
     }
 
-    if (route === 'POST /api/stream-ticket') {
-      requireUser();
-      return { ticket: 'demo' };
+    // ---------- account ----------
+
+    if (name === 'GET /api/me') return ok({ user: core.selfView(requireUser(token)) });
+
+    if (name === 'PUT /api/me') {
+      return ok({ user: core.selfView(core.updateProfile(requireUser(token), body)) });
     }
 
-    if (route === 'GET /api/spots') {
-      requireUser();
-      const spots = db.spots
-        .filter((s) => s.neighborhood === me.neighborhood)
-        .sort((a, b) => a.leavingAt - b.leavingAt)
-        .map((s) => spotView(s, me));
-      return { neighborhood: me.neighborhood, spots };
+    if (name === 'PUT /api/me/area') {
+      return ok({ user: core.selfView(core.updateArea(requireUser(token), body)) });
     }
 
-    if (route === 'POST /api/spots') {
-      requireProfile();
-      const spot = buildSpot(me, body);
-      db.spots = db.spots.filter((s) => s.userId !== me.id); // one active per user
-      db.spots.push(spot);
-      save(db);
-      notify();
-      return { status: 201, spot: spotView(spot, me) };
+    if (name === 'PUT /api/me/pro') {
+      return ok({ user: core.selfView(core.setPro(requireUser(token), body.pro)) });
     }
 
-    const action = path.match(/^\/api\/spots\/([\w-]+)\/(claim|complete|cancel)$/);
+    if (name === 'DELETE /api/me') {
+      core.deleteAccount(requireUser(token));
+      return ok({ ok: true });
+    }
+
+    if (name === 'POST /api/notice/dismiss') {
+      core.dismissNotice(requireUser(token), body.id);
+      return ok({ ok: true });
+    }
+
+    // ---------- everything the app screen shows ----------
+
+    if (name === 'GET /api/state') return ok(core.stateFor(requireUser(token)));
+
+    if (name === 'POST /api/stream-ticket') {
+      return ok({ ticket: core.createStreamTicket(requireUser(token)) });
+    }
+
+    // ---------- leaving a spot ----------
+
+    if (name === 'POST /api/spots') {
+      const user = requireUser(token);
+      return ok({ spot: core.spotView(core.createAnnouncement(user, body), user) }, 201);
+    }
+
+    const action = path.match(/^\/api\/spots\/([\w-]+)\/(claim|complete|lost|cancel)$/);
     if (method === 'POST' && action) {
-      requireUser();
+      const user = requireUser(token);
       const [, spotId, verb] = action;
-      const spot = db.spots.find((s) => s.id === spotId);
-
-      if (verb === 'claim') {
-        requireProfile();
-        if (!spot || spot.neighborhood !== me.neighborhood) throw fail(404, 'announcement not found');
-        if (spot.userId === me.id) throw fail(400, "you can't claim your own spot");
-        if (spot.claimedBy && spot.claimedBy !== me.id) throw fail(409, 'spot already claimed');
-        if (V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit === 'too-big') {
-          throw fail(409, `this spot is too small for your ${me.vehicle.make} ${me.vehicle.model}`, 'TOO_SMALL');
-        }
-        spot.claimedBy = me.id;
-        spot.claimerName = me.name;
-        spot.status = 'claimed';
-        save(db);
-        notify();
-        if (spot.bot) scheduleBotDeparture(spot.id);
-        return { spot: spotView(spot, me) };
-      }
-
-      if (spot && spot.userId !== me.id) throw fail(403, 'only the announcer can do that');
-      if (!spot && verb === 'complete') throw fail(404, 'announcement not found');
-      db.spots = db.spots.filter((s) => s.id !== spotId);
-      save(db);
-      notify();
-      return { ok: true };
+      if (verb === 'claim') return ok({ spot: core.spotView(core.claimAnnouncement(user, spotId), user) });
+      if (verb === 'complete') return ok(core.completeSwap(user, spotId));
+      if (verb === 'lost') return ok(core.reportLost(user, spotId, body.reason));
+      return ok(core.cancelAnnouncement(user, spotId));
     }
+
+    // ---------- looking for a spot ----------
+
+    if (name === 'POST /api/requests') {
+      return ok({ request: core.requestView(core.createRequest(requireUser(token), body)) }, 201);
+    }
+
+    if (name === 'POST /api/requests/cancel') return ok(core.cancelRequest(requireUser(token)));
 
     throw fail(404, 'not found');
   }
 
-  // A demo neighbor "pulls out" a few seconds after you claim their spot.
-  function scheduleBotDeparture(spotId) {
-    setTimeout(() => {
-      const db = load();
-      if (!db.spots.some((s) => s.id === spotId)) return;
-      db.spots = db.spots.filter((s) => s.id !== spotId);
-      save(db);
-      notify();
-      if (typeof window.toast === 'function') window.toast('The demo neighbor pulled out — the spot is yours! 🎉');
-    }, 6000);
+  // Expected failures (bad input, not signed in, too late...) become error
+  // responses. Anything else is a bug and is left to the caller to report.
+  return async function handle(request) {
+    try {
+      return await route(request);
+    } catch (err) {
+      if (!err.status) throw err;
+      return { status: err.status, body: Object.assign({ error: err.message }, err.code ? { code: err.code } : {}) };
+    }
+  };
+}
+
+module.exports = { createApi };
+
+}
+};
+const loaded = {};
+function require(file) {
+  const name = file.replace(/^\.\//, '').replace(/\.js$/, '');
+  if (!definitions[name]) throw new Error('standalone build has no module ' + file);
+  if (!loaded[name]) {
+    loaded[name] = { exports: {} };
+    definitions[name](loaded[name], loaded[name].exports, require, { env: {} });
+  }
+  return loaded[name].exports;
+}
+return { vehicles: require('./vehicles'), grid: require('./grid'), core: require('./core'), api: require('./api') };
+})();
+</script>
+<script>
+// The standalone demo's stand-in for the server.
+//
+// It runs the real rules (server/core.js) and the real API (server/api.js) —
+// both are inlined into the page as window.SpotSwapModules — against data kept
+// in this browser's localStorage, and answers the app's fetch() calls with
+// them. So the demo behaves exactly like the server version, minus the network.
+//
+// Demo shortcuts the real server does NOT take: sign-in codes are handed
+// straight to the page (a file can't send email), and nothing is hashed,
+// because the data never leaves this browser's own storage.
+//
+// It also plays the part of the neighbors: made-up drivers who announce spots
+// and take yours, so that every screen can be reached by one person in one tab.
+(function () {
+  'use strict';
+
+  const { core: coreModule, api: apiModule, vehicles, grid } = window.SpotSwapModules;
+
+  const DB_KEY = 'spotswap.demo.v3';
+  const GRACE_KEY = 'spotswap.demo.grace';
+  const AUTOPLAY_KEY = 'spotswap.demo.autoplay';
+  const TOKEN_KEY = 'spotswap.token';
+
+  // Each tab keeps its own session, so each tab can be a different neighbor,
+  // while the "server" data is shared by every tab.
+  window.SPOTSWAP_SESSION_STORAGE = window.sessionStorage;
+
+  // ---------- change notifications (in place of the live stream) ----------
+
+  const listeners = new Set();
+  const fire = () => listeners.forEach((fn) => fn());
+  const channel = 'BroadcastChannel' in window ? new BroadcastChannel('spotswap-demo') : null;
+  if (channel) channel.onmessage = fire;
+  window.addEventListener('storage', (e) => {
+    if (e.key === DB_KEY) fire();
+  });
+
+  // ---------- the rules, on browser storage ----------
+
+  const uid = () => Math.random().toString(36).slice(2, 12);
+
+  function graceMinutes() {
+    const n = Number(localStorage.getItem(GRACE_KEY));
+    return n >= 1 && n <= 60 ? n : 15;
   }
 
-  // ---------- wire it in place of the network ----------
+  let changed = false;
+  const core = coreModule.createCore(
+    {
+      now: () => Date.now(),
+      randomId: uid,
+      randomToken: () => uid() + uid() + uid(),
+      randomCode: () => String(Math.floor(Math.random() * 1000000)).padStart(6, '0'),
+      hash: (value) => String(value),
+      safeEqual: (a, b) => a === b,
+      log: () => {},
+      onChange: () => { changed = true; },
+    },
+    { gracePeriodMinutes: graceMinutes(), loginCodeResendSeconds: 0, loginCodeMaxPerHour: 1000 }
+  );
+
+  const api = apiModule.createApi(core, { sendLoginCode: async () => {}, showLoginCodes: true });
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DB_KEY));
+      if (saved && saved.users && saved.requests) return saved;
+    } catch {
+      /* start fresh */
+    }
+    return coreModule.emptyState();
+  }
+
+  // Every piece of work runs the same way: load the shared data, act, save,
+  // and tell every open tab if something changed. Work is queued so that two
+  // calls from this tab can never overwrite each other.
+  let queue = Promise.resolve();
+  function transact(work, { alwaysSave = true } = {}) {
+    const run = queue.then(async () => {
+      core.state = load();
+      changed = false;
+      let result;
+      try {
+        result = await work();
+        return result;
+      } finally {
+        if (alwaysSave || changed || result === true) localStorage.setItem(DB_KEY, JSON.stringify(core.state));
+        if (changed) {
+          if (channel) channel.postMessage('change');
+          fire();
+        }
+      }
+    });
+    queue = run.catch(() => {});
+    return run;
+  }
+
+  // ---------- in place of the network ----------
 
   const realFetch = window.fetch ? window.fetch.bind(window) : null;
   window.fetch = async function (input, init = {}) {
@@ -882,22 +2006,22 @@ return module.exports;
     if (!url.pathname.startsWith('/api/')) return realFetch(input, init);
 
     const auth = (init.headers && init.headers.Authorization) || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    let status = 200;
-    let payload;
+    const method = (init.method || 'GET').toUpperCase();
+    let result;
     try {
-      const body = init.body ? JSON.parse(init.body) : {};
-      payload = handle((init.method || 'GET').toUpperCase(), url.pathname, url.searchParams, body, token);
-      if (payload.status) {
-        status = payload.status;
-        delete payload.status;
-      }
+      result = await transact(() => api({
+        method,
+        path: url.pathname,
+        query: url.searchParams,
+        body: init.body ? JSON.parse(init.body) : {},
+        token: auth.startsWith('Bearer ') ? auth.slice(7) : '',
+      }), { alwaysSave: method !== 'GET' });
     } catch (err) {
-      status = err.status || 500;
-      payload = { error: err.message, ...(err.code ? { code: err.code } : {}) };
+      console.error(err);
+      result = { status: 500, body: { error: 'something went wrong' } };
     }
-    return new Response(JSON.stringify(payload), {
-      status,
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
       headers: { 'Content-Type': 'application/json' },
     });
   };
@@ -913,15 +2037,147 @@ return module.exports;
     this.onerror = null;
   };
 
-  // ---------- extras for the demo controls ----------
+  // The server sweeps on a timer; so does the demo.
+  setInterval(() => transact(() => core.sweep(), { alwaysSave: false }), 3000);
+
+  // ---------- the neighbors ----------
 
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor'];
+  const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor', 'Ines', 'Theo'];
   const COLORS = ['Silver', 'Red', 'White', 'Green', 'Black', 'Grey', 'Blue'];
-  const LOCATIONS = [
-    'Elm St between 3rd & 4th', 'Oak Ave near the bakery', 'Maple & 7th, by the hydrant',
-    '2nd St across from the park', 'Pine St mid-block',
-  ];
+  const NOTES = ['', '', '', 'by the hydrant', 'outside the bakery', 'under the big maple', 'near the bus stop'];
+  const MINUTE = 60 * 1000;
+
+  const autoplay = () => localStorage.getItem(AUTOPLAY_KEY) !== '0';
+  const signedIn = () => core.getUserByToken(sessionStorage.getItem(TOKEN_KEY));
+  const isBot = (userId) => !!(core.state.users[userId] && core.state.users[userId].bot);
+
+  function addBot(model, near) {
+    const bot = {
+      id: `bot-${uid()}`,
+      bot: true,
+      email: '',
+      name: pick(NAMES),
+      neighborhood: near.neighborhood,
+      vehicle: vehicles.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
+      pin: near.pos,
+      pinLabel: grid.labelFor(near.pos),
+      radiusBlocks: 4,
+      anyDistance: true,
+      pro: true,
+      kudos: Math.floor(Math.random() * 40),
+      notice: null,
+      createdAt: Date.now(),
+    };
+    core.state.users[bot.id] = bot;
+    return bot;
+  }
+
+  // A street location `min` to `max` blocks' walk from `center`.
+  function placeNear(center, min, max) {
+    for (let tries = 0; tries < 40; tries++) {
+      const distance = min + Math.random() * (max - min);
+      const share = Math.random();
+      const pos = grid.snapToStreet({
+        x: center.x + (Math.random() < 0.5 ? -1 : 1) * distance * share,
+        y: center.y + (Math.random() < 0.5 ? -1 : 1) * distance * (1 - share),
+      });
+      const actual = grid.blocksBetween(center, pos);
+      if (actual >= min && actual <= max) return pos;
+    }
+    return grid.snapToStreet(center);
+  }
+
+  // A neighbor announces a spot. With `request`, it is one that request can
+  // take: big enough, close enough, and leaving at the right time.
+  function botAnnounces(me, request) {
+    const catalog = vehicles.listVehicles();
+    let model, pos, leavingAt;
+    if (request) {
+      model = pick(catalog.filter((v) => v.lengthM >= me.vehicle.lengthM));
+      const reach = request.radiusBlocks === null ? 4 : Math.min(4, request.radiusBlocks);
+      pos = placeNear(request.center, Math.min(1, reach), reach);
+      leavingAt = Math.max(request.arriveAt, Date.now()) + 4 * MINUTE;
+    } else {
+      model = pick(catalog);
+      pos = grid.snapToStreet({ x: Math.random() * grid.SIZE, y: Math.random() * grid.SIZE });
+      leavingAt = Date.now() + (5 + Math.floor(Math.random() * 25)) * MINUTE;
+    }
+    const bot = addBot(model, { neighborhood: me.neighborhood, pos });
+    // "Warming up" always means leaving one grace period from now. Use it when
+    // that suits the request's arrival time; otherwise leave at a set time.
+    let warming = Math.random() < 0.6;
+    if (request) {
+      const waitMinutes = (Date.now() + core.config.gracePeriodMinutes * MINUTE - Math.max(request.arriveAt, Date.now())) / MINUTE;
+      warming = waitMinutes <= core.config.maxWaitMinutes - 1 && waitMinutes >= 1 - core.config.maxHoldMinutes;
+    }
+    const spot = core.createAnnouncement(bot, warming
+      ? { mode: 'warming', pos, note: pick(NOTES) }
+      : { mode: 'scheduled', leavingAt, pos, note: pick(NOTES) });
+    return { bot, spot };
+  }
+
+  // A neighbor whose car fits takes the spot you announced.
+  function botTakes(spot) {
+    const fits = vehicles.listVehicles().filter((v) => v.lengthM <= spot.vehicleLengthM);
+    const bot = addBot(pick(fits), { neighborhood: spot.neighborhood, pos: placeNear(spot.pos, 1, 3) });
+    core.claimAnnouncement(bot, spot.id);
+    return bot;
+  }
+
+  // Neighbors who are no longer part of anything are removed, and one who
+  // lost a spot gives up rather than queue-jumping real people.
+  // Returns true if it removed anything.
+  function tidyBots() {
+    let removed = false;
+    for (const request of Object.values(core.state.requests)) {
+      if (isBot(request.userId) && request.status !== 'matched') {
+        core.cancelRequest(core.state.users[request.userId]);
+        removed = true;
+      }
+    }
+    const busy = new Set();
+    for (const spot of Object.values(core.state.spots)) busy.add(spot.userId);
+    for (const request of Object.values(core.state.requests)) busy.add(request.userId);
+    for (const user of Object.values(core.state.users)) {
+      if (user.bot && !busy.has(user.id)) {
+        delete core.state.users[user.id];
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
+  // "Autoplay": when you are waiting for something, a neighbor shows up a few
+  // seconds later. Each tab only ever acts for its own signed-in person.
+  const waiting = { request: null, spot: null };
+  function watch(slot, key) {
+    if (!waiting[slot] || waiting[slot].key !== key) waiting[slot] = { key, since: Date.now(), done: false };
+    return waiting[slot];
+  }
+
+  setInterval(() => transact(() => {
+    const tidied = tidyBots();
+    const me = signedIn();
+    if (!me || !core.isProfileComplete(me) || !autoplay()) return tidied;
+
+    const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+    const looking = watch('request', request ? `${request.id}:${request.status}:${request.spotId}` : 'none');
+    if (request && request.status === 'searching' && !looking.done && Date.now() - looking.since > 4500) {
+      looking.done = true;
+      botAnnounces(me, request);
+    }
+
+    const spot = Object.values(core.state.spots).find((s) => s.userId === me.id);
+    const offering = watch('spot', spot ? `${spot.id}:${spot.status}` : 'none');
+    if (spot && spot.status === 'open' && !offering.done && Date.now() - offering.since > 5000) {
+      offering.done = true;
+      botTakes(spot);
+    }
+    return tidied; // true makes the tidy-up get saved even if nobody needs telling
+  }, { alwaysSave: false }), 1000);
+
+  // ---------- for the demo's own controls ----------
 
   window.SpotSwapDemo = {
     graceMinutes,
@@ -930,31 +2186,64 @@ return module.exports;
       localStorage.setItem(GRACE_KEY, String(n));
       return n;
     },
-    // Adds an announcement from a made-up neighbor with a random catalog
-    // vehicle, in the signed-in user's neighborhood.
-    addNeighbor() {
-      const db = load();
-      const me = db.users[db.sessions[sessionStorage.getItem('spotswap.token')]];
-      if (!me || !profileComplete(me)) return null;
-      const model = pick(V.listVehicles());
-      const bot = {
-        id: `bot-${uid()}`, bot: true, name: pick(NAMES), neighborhood: me.neighborhood,
-        vehicle: V.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
-      };
-      const warming = Math.random() < 0.6;
-      const spot = buildSpot(bot, {
-        mode: warming ? 'warming' : 'scheduled',
-        leavingAt: Date.now() + (5 + Math.floor(Math.random() * 25)) * 60000,
-        locationText: pick(LOCATIONS),
-      });
-      db.spots.push(spot);
-      save(db);
-      notify();
-      return { name: bot.name, car: bot.vehicle.label, fit: V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit };
+    autoplay,
+    setAutoplay(on) {
+      localStorage.setItem(AUTOPLAY_KEY, on ? '1' : '0');
     },
+    onChange(fn) {
+      listeners.add(fn);
+    },
+
+    // What the demo controls need to know about the person in this tab.
+    status() {
+      return transact(() => {
+        const me = signedIn();
+        if (!me) return { signedIn: false };
+        const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
+        return {
+          signedIn: true,
+          ready: core.isProfileComplete(me),
+          matchedWithNeighbor: !!(spot && isBot(spot.userId)),
+          leaverName: spot ? spot.ownerName : null,
+        };
+      }, { alwaysSave: false });
+    },
+
+    // A neighbor announces a spot somewhere in the neighborhood, in any size
+    // of car — so some will be too small or too far for you.
+    addNeighborSpot() {
+      return transact(() => {
+        const me = signedIn();
+        if (!me || !core.isProfileComplete(me)) return null;
+        const { bot, spot } = botAnnounces(me, null);
+        return {
+          name: bot.name,
+          car: bot.vehicle.label,
+          fit: vehicles.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit,
+          blocks: grid.blocksBetween(me.pin, spot.pos),
+          inRange: me.anyDistance || grid.blocksBetween(me.pin, spot.pos) <= me.radiusBlocks,
+        };
+      });
+    },
+
+    // The edge case, from the taker's side: the neighbor you were matched
+    // with reports that a driver who isn't on the app took their spot.
+    neighborLosesSpot() {
+      return transact(() => {
+        const me = signedIn();
+        const request = me && Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
+        if (!spot || !isBot(spot.userId)) return false;
+        core.reportLost(core.state.users[spot.userId], spot.id, 'non-app');
+        return true;
+      });
+    },
+
     reset() {
       localStorage.removeItem(DB_KEY);
       localStorage.removeItem(GRACE_KEY);
+      localStorage.removeItem(AUTOPLAY_KEY);
       sessionStorage.clear();
     },
   };
@@ -964,29 +2253,548 @@ return module.exports;
 <script>
 'use strict';
 
+// A schematic map of the neighborhood grid, drawn on a <canvas>.
+//
+// Used three ways: as a picker (tap to drop a pin), as a picture of a search
+// area, and — with startAmbient() — as the "connecting" animation, in which
+// made-up cars pull out of and into parking spots. Those cars are decoration,
+// not data: nothing about real drivers is drawn except the pin and the target
+// that the app passes in.
+
+const CAR_COLORS = ['#64748b', '#94a3b8', '#b45309', '#0f766e', '#7c3aed', '#be123c', '#2563eb', '#57534e'];
+
+class GridMap {
+  // Room around the grid for street names: two rows of avenue names on top,
+  // street numbers on the left, and half a name's width on the right.
+  static LABEL_PAD = { l: 34, t: 32, r: 18, b: 6 };
+
+  // grid: { size, avenues, streets } from /api/config
+  constructor(canvas, grid, options = {}) {
+    this.canvas = canvas;
+    this.ctx = canvas.getContext('2d');
+    this.grid = grid;
+    this.labels = options.labels !== false;
+    this.streetWidth = options.streetWidth || 0.2; // in blocks
+    this.view = { cx: grid.size / 2, cy: grid.size / 2, span: grid.size };
+    this.viewGoal = null; // where the view is gliding to, if anywhere
+
+    this.pin = null; // { x, y }
+    this.pinColor = options.pinColor || '--primary';
+    this.radius = null; // blocks walked; Infinity shades the whole map
+    this.target = null; // { x, y } of a spot to highlight
+    this.onPick = null; // called with a raw { x, y } when the map is tapped
+
+    this.sim = null;
+    this.raf = 0;
+    this.clock = 0;
+
+    canvas.addEventListener('click', (e) => {
+      if (!this.onPick) return;
+      const rect = canvas.getBoundingClientRect();
+      this.onPick(this._toGrid(e.clientX - rect.left, e.clientY - rect.top));
+    });
+    canvas.addEventListener('keydown', (e) => {
+      const step = { ArrowLeft: [-0.5, 0], ArrowRight: [0.5, 0], ArrowUp: [0, -0.5], ArrowDown: [0, 0.5] }[e.key];
+      if (!step || !this.onPick) return;
+      e.preventDefault();
+      const from = this.pin || { x: this.view.cx, y: this.view.cy };
+      this.onPick({ x: from.x + step[0], y: from.y + step[1] });
+    });
+  }
+
+  // A view `span` blocks across, centered as near `center` as the map's edges allow.
+  _viewFor(center, span) {
+    const size = this.grid.size;
+    const across = Math.min(size, span);
+    const half = across / 2;
+    return {
+      cx: Math.min(size - half, Math.max(half, center.x)),
+      cy: Math.min(size - half, Math.max(half, center.y)),
+      span: across,
+    };
+  }
+
+  setView(center, span) {
+    this.view = this._viewFor(center, span);
+    this.viewGoal = null;
+  }
+
+  // Glides to a view that shows both points, e.g. your pin and your spot.
+  flyToShow(a, b, minSpan) {
+    const center = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const span = Math.max(minSpan, Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) + 2.4);
+    const goal = this._viewFor(center, span);
+    if (this.raf) {
+      this.viewGoal = goal;
+    } else {
+      this.view = goal; // not animating (reduced motion): jump
+      this.draw();
+    }
+  }
+
+  // ---------- geometry ----------
+
+  _layout() {
+    const cssWidth = this.canvas.clientWidth || 320;
+    const pad = this.labels ? GridMap.LABEL_PAD : { l: 0, t: 0, r: 0, b: 0 };
+    const scale = (cssWidth - pad.l - pad.r) / this.view.span;
+    const cssHeight = Math.round(pad.t + this.view.span * scale + pad.b);
+    const dpr = window.devicePixelRatio || 1;
+    const width = Math.round(cssWidth * dpr);
+    const height = Math.round(cssHeight * dpr);
+    if (this.canvas.width !== width || this.canvas.height !== height) {
+      this.canvas.width = width;
+      this.canvas.height = height;
+      this.canvas.style.height = `${cssHeight}px`;
+    }
+    this.L = {
+      pad, scale, dpr,
+      x0: this.view.cx - this.view.span / 2,
+      y0: this.view.cy - this.view.span / 2,
+      width: cssWidth,
+      height: cssHeight,
+    };
+  }
+
+  _px(x) { return this.L.pad.l + (x - this.L.x0) * this.L.scale; }
+  _py(y) { return this.L.pad.t + (y - this.L.y0) * this.L.scale; }
+
+  _toGrid(cssX, cssY) {
+    this._layout();
+    const clamp = (n) => Math.min(this.grid.size, Math.max(0, n));
+    return {
+      x: clamp(this.L.x0 + (cssX - this.L.pad.l) / this.L.scale),
+      y: clamp(this.L.y0 + (cssY - this.L.pad.t) / this.L.scale),
+    };
+  }
+
+  _colors() {
+    const css = getComputedStyle(document.documentElement);
+    const read = (name) => css.getPropertyValue(name).trim();
+    return {
+      block: read('--map-block'),
+      street: read('--map-street'),
+      label: read('--muted'),
+      primary: read('--primary'),
+      ok: read('--ok'),
+      pin: read(this.pinColor),
+      amber: '#f59e0b',
+    };
+  }
+
+  // ---------- drawing ----------
+
+  draw() {
+    this._layout();
+    const { ctx, L } = this;
+    const c = this._colors();
+    const s = L.scale;
+    const size = this.grid.size;
+    ctx.setTransform(L.dpr, 0, 0, L.dpr, 0, 0);
+    ctx.clearRect(0, 0, L.width, L.height);
+
+    const left = this._px(Math.max(0, L.x0));
+    const top = this._py(Math.max(0, L.y0));
+    const right = this._px(Math.min(size, L.x0 + this.view.span));
+    const bottom = this._py(Math.min(size, L.y0 + this.view.span));
+
+    ctx.save();
+    ctx.beginPath();
+    this._roundRect(left, top, right - left, bottom - top, 8);
+    ctx.clip();
+
+    // Streets are the background; blocks are drawn on top of them.
+    ctx.fillStyle = c.street;
+    ctx.fillRect(left, top, right - left, bottom - top);
+    ctx.fillStyle = c.block;
+    const half = this.streetWidth / 2;
+    for (let i = Math.floor(L.x0) - 1; i < L.x0 + this.view.span + 1; i++) {
+      for (let j = Math.floor(L.y0) - 1; j < L.y0 + this.view.span + 1; j++) {
+        ctx.beginPath();
+        this._roundRect(this._px(i + half), this._py(j + half), (1 - 2 * half) * s, (1 - 2 * half) * s, Math.min(5, s * 0.08));
+        ctx.fill();
+      }
+    }
+
+    if (this.pin && this.radius !== null) this._drawRadius(c, left, top, right, bottom);
+    if (this.sim) this._drawSim(c);
+    if (this.target) this._drawTarget(c);
+    if (this.pin) this._drawPin(c);
+    ctx.restore();
+
+    if (this.labels) this._drawLabels(c, left, top);
+  }
+
+  _roundRect(x, y, w, h, r) {
+    const ctx = this.ctx;
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Everywhere within `radius` blocks on foot. On a grid that is a diamond.
+  _drawRadius(c, left, top, right, bottom) {
+    const { ctx } = this;
+    ctx.save();
+    ctx.fillStyle = c.primary;
+    ctx.strokeStyle = c.primary;
+    ctx.beginPath();
+    if (this.radius === Infinity) {
+      ctx.rect(left, top, right - left, bottom - top);
+    } else {
+      const { x, y } = this.pin;
+      const r = this.radius;
+      ctx.moveTo(this._px(x), this._py(y - r));
+      ctx.lineTo(this._px(x + r), this._py(y));
+      ctx.lineTo(this._px(x), this._py(y + r));
+      ctx.lineTo(this._px(x - r), this._py(y));
+      ctx.closePath();
+    }
+    ctx.globalAlpha = 0.14;
+    ctx.fill();
+    ctx.globalAlpha = 0.8;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _drawPin(c) {
+    const { ctx } = this;
+    const x = this._px(this.pin.x);
+    const y = this._py(this.pin.y);
+    const r = 8;
+    ctx.save();
+    ctx.fillStyle = c.pin;
+    ctx.beginPath();
+    ctx.arc(x, y - r * 1.9, r, Math.PI * 0.85, Math.PI * 0.15);
+    ctx.lineTo(x, y);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.beginPath();
+    ctx.arc(x, y - r * 1.9, r * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // The spot you've been matched with.
+  _drawTarget(c) {
+    const { ctx } = this;
+    const x = this._px(this.target.x);
+    const y = this._py(this.target.y);
+    const pulse = (this.clock % 1.4) / 1.4;
+    ctx.save();
+    ctx.strokeStyle = c.ok;
+    ctx.lineWidth = 2;
+    ctx.globalAlpha = 1 - pulse;
+    ctx.beginPath();
+    ctx.arc(x, y, 12 + pulse * 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = c.ok;
+    ctx.beginPath();
+    ctx.arc(x, y, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff';
+    ctx.font = '700 13px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('P', x, y + 0.5);
+    ctx.restore();
+  }
+
+  _drawLabels(c, left, top) {
+    const { ctx, L } = this;
+    ctx.save();
+    ctx.fillStyle = c.label;
+    ctx.font = '10px system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    const first = (from) => Math.max(0, Math.ceil(from - 0.01));
+    ctx.textAlign = 'center';
+    for (let i = first(L.x0); i <= Math.min(this.grid.size, L.x0 + this.view.span + 0.01); i++) {
+      // Two rows, alternating, so neighboring names don't run into each other.
+      ctx.fillText(this.grid.avenues[i], this._px(i), top - (i % 2 === 0 ? 21 : 9));
+    }
+    ctx.textAlign = 'right';
+    for (let j = first(L.y0); j <= Math.min(this.grid.size, L.y0 + this.view.span + 0.01); j++) {
+      ctx.fillText(this.grid.streets[j], left - 6, this._py(j));
+    }
+    ctx.restore();
+  }
+
+  // ---------- the connecting animation ----------
+
+  startAmbient() {
+    if (!this.sim) this.sim = this._newSim();
+    if (this.raf) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      this.draw(); // a still picture instead
+      return;
+    }
+    let last = performance.now();
+    const tick = (now) => {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      this.clock += dt;
+      this._step(dt);
+      this.draw();
+      this.raf = requestAnimationFrame(tick);
+    };
+    this.raf = requestAnimationFrame(tick);
+  }
+
+  stop() {
+    cancelAnimationFrame(this.raf);
+    this.raf = 0;
+  }
+
+  // Curbside parking slots along every street in the neighborhood, most of
+  // them occupied to begin with.
+  _newSim() {
+    const slots = [];
+    const cars = [];
+    const curb = this.streetWidth * 0.3; // parked cars sit this far from the street's center line
+    const size = this.grid.size;
+    for (let line = 0; line <= size; line++) {
+      for (let block = 0; block < size; block++) {
+        for (const along of [0.3, 0.5, 0.7]) {
+          for (const side of [-1, 1]) {
+            slots.push({ horizontal: true, line, x: block + along, y: line + side * curb, side });
+            slots.push({ horizontal: false, line, x: line + side * curb, y: block + along, side });
+          }
+        }
+      }
+    }
+    for (const slot of slots) {
+      if (Math.random() < 0.72) {
+        slot.car = true;
+        cars.push({ slot, x: slot.x, y: slot.y, horizontal: slot.horizontal, state: 'parked', t: 0, color: this._carColor() });
+      }
+    }
+    return { slots, cars, rings: [], nextLeave: 0.5, nextArrive: 2.2 };
+  }
+
+  _carColor() {
+    return CAR_COLORS[Math.floor(Math.random() * CAR_COLORS.length)];
+  }
+
+  _visible(point, margin) {
+    const half = this.view.span / 2 + margin;
+    return Math.abs(point.x - this.view.cx) <= half && Math.abs(point.y - this.view.cy) <= half;
+  }
+
+  _step(dt) {
+    const sim = this.sim;
+    const SPEED = 1.5; // blocks per second
+    const PULL = 0.4; // seconds to swing between the curb and the lane
+
+    if (this.viewGoal) {
+      const ease = 1 - Math.exp(-dt * 5);
+      for (const key of ['cx', 'cy', 'span']) this.view[key] += (this.viewGoal[key] - this.view[key]) * ease;
+      if (Math.abs(this.viewGoal.span - this.view.span) < 0.01 && Math.abs(this.viewGoal.cx - this.view.cx) < 0.01 && Math.abs(this.viewGoal.cy - this.view.cy) < 0.01) {
+        this.view = this.viewGoal;
+        this.viewGoal = null;
+      }
+    }
+
+    sim.nextLeave -= dt;
+    if (sim.nextLeave <= 0) {
+      const parked = sim.cars.filter((car) => car.state === 'parked' && this._visible(car, -0.3));
+      if (parked.length) {
+        const car = parked[Math.floor(Math.random() * parked.length)];
+        car.state = 'signal';
+        car.t = 0;
+      }
+      sim.nextLeave = 0.8 + Math.random() * 1.1;
+    }
+
+    sim.nextArrive -= dt;
+    if (sim.nextArrive <= 0) {
+      const open = sim.slots.filter((slot) => !slot.car && this._visible(slot, -0.3));
+      if (open.length) {
+        const slot = open[Math.floor(Math.random() * open.length)];
+        const dir = Math.random() < 0.5 ? 1 : -1;
+        const edge = this.view.span / 2 + 0.6;
+        slot.car = true;
+        sim.cars.push({
+          slot, horizontal: slot.horizontal, dir, state: 'arrive', t: 0, color: this._carColor(),
+          x: slot.horizontal ? this.view.cx - dir * edge : slot.line,
+          y: slot.horizontal ? slot.line : this.view.cy - dir * edge,
+        });
+      }
+      sim.nextArrive = 1.4 + Math.random() * 1.6;
+    }
+
+    for (const car of sim.cars) {
+      car.t += dt;
+      const lane = car.slot.line;
+      const curb = car.horizontal ? car.slot.y : car.slot.x;
+      const swing = (from, to) => from + (to - from) * Math.min(1, car.t / PULL);
+
+      if (car.state === 'signal' && car.t > 0.9) {
+        car.state = 'out';
+        car.t = 0;
+      } else if (car.state === 'out') {
+        if (car.horizontal) car.y = swing(curb, lane);
+        else car.x = swing(curb, lane);
+        if (car.t >= PULL) {
+          car.state = 'drive';
+          car.dir = Math.random() < 0.5 ? 1 : -1;
+          car.slot.car = false;
+          sim.rings.push({ x: car.slot.x, y: car.slot.y, t: 0 });
+        }
+      } else if (car.state === 'drive') {
+        if (car.horizontal) car.x += car.dir * SPEED * dt;
+        else car.y += car.dir * SPEED * dt;
+        if (!this._visible(car, 1)) car.state = 'gone';
+      } else if (car.state === 'arrive') {
+        const goal = car.horizontal ? car.slot.x : car.slot.y;
+        const here = car.horizontal ? car.x : car.y;
+        const next = here + car.dir * SPEED * dt;
+        const reached = (goal - next) * car.dir <= 0;
+        if (car.horizontal) car.x = reached ? goal : next;
+        else car.y = reached ? goal : next;
+        if (reached) {
+          car.state = 'in';
+          car.t = 0;
+        }
+      } else if (car.state === 'in') {
+        if (car.horizontal) car.y = swing(lane, curb);
+        else car.x = swing(lane, curb);
+        if (car.t >= PULL) car.state = 'parked';
+      }
+    }
+    sim.cars = sim.cars.filter((car) => car.state !== 'gone');
+
+    for (const ring of sim.rings) ring.t += dt;
+    sim.rings = sim.rings.filter((ring) => ring.t < 2.6);
+  }
+
+  _drawSim(c) {
+    const { ctx, L } = this;
+    const s = L.scale;
+    const length = s * this.streetWidth * 0.62;
+    const width = s * this.streetWidth * 0.3;
+
+    // A slow radar sweep out from the pin, to say "searching".
+    if (this.pin && !this.target) {
+      const sweep = (this.clock % 2.2) / 2.2;
+      ctx.save();
+      ctx.strokeStyle = c.primary;
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.5 * (1 - sweep);
+      ctx.beginPath();
+      ctx.arc(this._px(this.pin.x), this._py(this.pin.y), sweep * s * 2.4, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // A spot that just opened up.
+    for (const ring of this.sim.rings) {
+      const phase = (ring.t % 0.9) / 0.9;
+      ctx.save();
+      ctx.strokeStyle = c.ok;
+      ctx.lineWidth = 1.5;
+      ctx.globalAlpha = (1 - phase) * Math.max(0, 1 - ring.t / 2.6);
+      ctx.beginPath();
+      ctx.arc(this._px(ring.x), this._py(ring.y), length * (0.4 + phase * 0.7), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    for (const car of this.sim.cars) {
+      if (!this._visible(car, 0.5)) continue;
+      ctx.save();
+      ctx.translate(this._px(car.x), this._py(car.y));
+      if (!car.horizontal) ctx.rotate(Math.PI / 2);
+      ctx.fillStyle = car.color;
+      ctx.beginPath();
+      this._roundRect(-length / 2, -width / 2, length, width, width * 0.35);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.35)';
+      ctx.fillRect(-length * 0.18, -width * 0.32, length * 0.36, width * 0.64); // roof
+      if (car.state === 'signal' && Math.floor(car.t / 0.22) % 2 === 0) {
+        // Indicator on the street side. Rotating the canvas for a north-south
+        // car flips which way "towards the street" points.
+        const streetSide = car.horizontal ? -car.slot.side : car.slot.side;
+        ctx.fillStyle = c.amber;
+        ctx.fillRect(length / 2 - 2.5, streetSide * (width / 2) - 1.5, 3, 3);
+      }
+      ctx.restore();
+    }
+  }
+}
+
+</script>
+  <script>
+'use strict';
+
 // The session token is the only thing kept on the device. The standalone demo
 // swaps in sessionStorage so that each browser tab can be a different person.
 const sessionStore = window.SPOTSWAP_SESSION_STORAGE || window.localStorage;
 const TOKEN_KEY = 'spotswap.token';
 const HIDE_KEY = 'spotswap.hideTooSmall';
-// The live stream delivers changes instantly; polling is a fallback and keeps
-// the countdowns fresh.
+// The live stream delivers changes instantly; polling is a fallback.
 const POLL_MS = 30 * 1000;
 const FT_PER_M = 3.28084;
+// The connecting screen doubles as a loading screen: even an instant match is
+// held back this long, so the search is something you can see happen.
+const MIN_CONNECT_MS = 2800;
+const CONNECT_SPAN = 4.6; // blocks shown across on the connecting screen
+const ARRIVE_OPTIONS = [10, 15, 20, 30, 45, 60];
+const VIEWS = ['auth', 'profile', 'area', 'app', 'announce', 'request', 'connect'];
 
 const $ = (sel) => document.querySelector(sel);
 
 let token = sessionStore.getItem(TOKEN_KEY);
 let me = null;
-let config = { gracePeriodMinutes: 15, spotMarginM: 0.4, sizeClasses: [] };
+let config = { gracePeriodMinutes: 15, sizeClasses: [], leadMinutesOptions: [], maxRadiusBlocks: 10, grid: null };
 let catalog = [];
+let appState = { spots: [], request: null, notice: null };
+let currentView = 'auth';
 let pendingEmail = '';
 let pollTimer = null;
+let tickTimer = null;
 let stream = null;
 let streamRetry = null;
 let lookupTimer = null;
 
+const maps = {}; // GridMap instances, created once the grid is known
+const ui = {
+  areaPin: null, // the pin being edited on the parking-area screen
+  areaLabel: '',
+  announcePos: null,
+  announceLabel: '',
+  requestCenter: null, // a one-off place to search around
+  requestLabel: '',
+  lostPanel: null, // id of the spot whose "someone else took it" panel is open
+  seenNoticeId: undefined, // undefined until the first state has loaded
+  connect: null, // { revealAt, intro, banner, pending } while the connecting screen is up
+};
+let connectTimers = [];
+
 // ---------- helpers ----------
+
+// Builds an element. Text always goes in as text nodes, never as markup.
+function h(tag, props, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (value === false || value === null || value === undefined) continue;
+    if (key === 'class') el.className = value;
+    else if (key === 'text') el.textContent = value;
+    else if (key.startsWith('on')) el.addEventListener(key.slice(2), value);
+    else el.setAttribute(key, value === true ? '' : value);
+  }
+  for (const child of children.flat()) {
+    if (child === null || child === undefined || child === false) continue;
+    el.append(child.nodeType ? child : document.createTextNode(String(child)));
+  }
+  return el;
+}
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
@@ -1003,20 +2811,16 @@ async function api(path, options = {}) {
   return body;
 }
 
+const send = (method, path, body) => api(path, { method, body: JSON.stringify(body || {}) });
+
 function toast(message) {
   document.getElementById('toast')?.remove();
-  const el = document.createElement('div');
-  el.id = 'toast';
-  el.textContent = message;
+  const el = h('div', { id: 'toast', role: 'status', text: message });
   document.body.appendChild(el);
-  setTimeout(() => el.remove(), 4000);
+  setTimeout(() => el.remove(), 5000);
 }
 
-function escapeHtml(s) {
-  const div = document.createElement('div');
-  div.textContent = s ?? '';
-  return div.innerHTML;
-}
+const fail = (err) => toast(capitalize(err.message));
 
 function capitalize(s) {
   return s.charAt(0).toUpperCase() + s.slice(1);
@@ -1034,21 +2838,70 @@ function fmtTime(ts) {
   return new Date(ts).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 }
 
+function minutesUntil(ts) {
+  return Math.max(0, Math.round((ts - Date.now()) / 60000));
+}
+
 function fmtCountdown(ts) {
-  const mins = Math.max(0, Math.round((ts - Date.now()) / 60000));
+  const mins = minutesUntil(ts);
   return mins <= 1 ? 'about a minute' : `~${mins} min`;
 }
 
-function show(view) {
-  for (const name of ['auth', 'profile', 'app']) {
-    $(`#view-${name}`).hidden = name !== view;
+function blocksText(n) {
+  const v = Math.round(n * 10) / 10;
+  return `${Number.isInteger(v) ? v : v.toFixed(1)} block${v === 1 ? '' : 's'}`;
+}
+
+function kudos(n) {
+  return `★ ${n || 0}`;
+}
+
+function whenText(spot) {
+  if (spot.leavingAt <= Date.now()) {
+    return spot.mode === 'warming' ? '🔥 Leaving now' : `🕐 Due to leave at ${fmtTime(spot.leavingAt)}`;
   }
-  $('#me-label').hidden = view !== 'app';
+  return spot.mode === 'warming'
+    ? `🔥 Warming up — leaving in ${fmtCountdown(spot.leavingAt)}`
+    : `🕐 Leaving at ${fmtTime(spot.leavingAt)}`;
+}
+
+function whereText(spot) {
+  return `📍 ${spot.locationLabel}${spot.note ? ` — ${spot.note}` : ''}`;
+}
+
+function sizeText(spot) {
+  return `${classLabel(spot.sizeClass)} spot · fits cars up to about ${ft(spot.vehicleLengthM)}`;
+}
+
+function fitBadge(spot) {
+  if (!spot.fit) return null;
+  const longer = ft(Math.abs(spot.extraM));
+  if (spot.fit === 'fits') return h('span', { class: 'fit fits', text: '✓ Your car fits' });
+  if (spot.fit === 'tight') return h('span', { class: 'fit tight', text: `Tight — your car is ${longer} longer` });
+  return h('span', { class: 'fit toobig', text: `Too small — your car is ${longer} longer` });
+}
+
+function button(label, cls, onClick) {
+  return h('button', { type: 'button', class: cls || null, onclick: onClick, text: label });
+}
+
+function show(view) {
+  currentView = view;
+  for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
+  $('#me-label').hidden = !['app', 'announce', 'request', 'connect'].includes(view);
+  if (view !== 'connect') {
+    maps.connect?.stop();
+    connectTimers.forEach(clearTimeout);
+    connectTimers = [];
+  }
+  window.scrollTo(0, 0);
 }
 
 function stopLive() {
   clearInterval(pollTimer);
+  clearInterval(tickTimer);
   clearTimeout(streamRetry);
+  pollTimer = tickTimer = null;
   stream?.close();
   stream = null;
 }
@@ -1058,18 +2911,24 @@ function signOutLocal() {
   token = null;
   me = null;
   pendingEmail = '';
+  appState = { spots: [], request: null, notice: null };
+  ui.seenNoticeId = undefined;
+  ui.connect = null;
   stopLive();
   $('#email-form').reset(); // don't leave the address behind on a shared device
   showEmailStep();
   show('auth');
 }
 
+// Decides which screen a signed-in person belongs on.
 function route() {
   if (!me) {
     showEmailStep();
     show('auth');
-  } else if (!me.profileComplete) {
+  } else if (!me.name || !me.neighborhood || !me.vehicle) {
     openProfile(false);
+  } else if (!me.pin) {
+    openArea(false);
   } else {
     enterApp();
   }
@@ -1088,7 +2947,7 @@ $('#email-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const email = new FormData(e.target).get('email').trim();
   try {
-    const { devCode } = await api('/api/auth/request', { method: 'POST', body: JSON.stringify({ email }) });
+    const { devCode } = await send('POST', '/api/auth/request', { email });
     pendingEmail = email;
     $('#code-email').textContent = email;
     $('#email-form').hidden = true;
@@ -1102,7 +2961,7 @@ $('#email-form').addEventListener('submit', async (e) => {
     }
     codeInput.focus();
   } catch (err) {
-    toast(capitalize(err.message));
+    fail(err);
   }
 });
 
@@ -1110,37 +2969,33 @@ $('#code-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = new FormData(e.target).get('code').trim();
   try {
-    const result = await api('/api/auth/verify', {
-      method: 'POST',
-      body: JSON.stringify({ email: pendingEmail, code }),
-    });
+    const result = await send('POST', '/api/auth/verify', { email: pendingEmail, code });
     token = result.token;
     sessionStore.setItem(TOKEN_KEY, token);
     me = result.user;
     route();
   } catch (err) {
-    toast(capitalize(err.message));
+    fail(err);
   }
 });
 
 $('#btn-change-email').addEventListener('click', showEmailStep);
 
-// ---------- profile & vehicle ----------
+// ---------- setup step 1: profile & vehicle ----------
 
 function renderCatalogLists() {
   const makes = [...new Set(catalog.map((v) => v.make))].sort();
   $('#make-list').replaceChildren(...makes.map((make) => new Option(make)));
 
-  $('#size-options').replaceChildren(...config.sizeClasses.map((cls) => {
-    const label = document.createElement('label');
-    label.className = 'check';
-    const range = cls.maxLengthM ? `up to ${ft(cls.maxLengthM)}` : 'longer than that';
-    label.innerHTML =
-      `<input type="radio" name="sizeClass" value="${cls.id}">` +
-      `<span><strong>${escapeHtml(cls.label)}</strong> — ${range}<br>` +
-      `<span class="muted small">${escapeHtml(cls.examples)}</span></span>`;
-    return label;
-  }));
+  $('#size-options').replaceChildren(...config.sizeClasses.map((cls) => h('label', { class: 'check' },
+    h('input', { type: 'radio', name: 'sizeClass', value: cls.id }),
+    h('span', null,
+      h('strong', { text: cls.label }),
+      ` — ${cls.maxLengthM ? `up to ${ft(cls.maxLengthM)}` : 'longer than that'}`,
+      h('br'),
+      h('span', { class: 'muted small', text: cls.examples })
+    )
+  )));
 }
 
 function renderModelList() {
@@ -1162,8 +3017,7 @@ async function checkVehicle() {
     return;
   }
   try {
-    const query = new URLSearchParams({ make, model });
-    const { match } = await api(`/api/vehicles/lookup?${query}`);
+    const { match } = await api(`/api/vehicles/lookup?${new URLSearchParams({ make, model })}`);
     // Ignore the answer if the fields changed while we were asking.
     if (form.make.value.trim() !== make || form.model.value.trim() !== model) return;
     note.hidden = false;
@@ -1179,11 +3033,6 @@ async function checkVehicle() {
   } catch {
     /* the server validates on save anyway */
   }
-}
-
-function scheduleVehicleCheck() {
-  clearTimeout(lookupTimer);
-  lookupTimer = setTimeout(checkVehicle, 250);
 }
 
 function openProfile(editing) {
@@ -1206,28 +3055,28 @@ function openProfile(editing) {
     }
   }
   renderModelList();
-  stopLive();
   show('profile');
   checkVehicle();
 }
 
 $('#profile-form').elements.make.addEventListener('input', () => {
   renderModelList();
-  scheduleVehicleCheck();
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(checkVehicle, 250);
 });
-$('#profile-form').elements.model.addEventListener('input', scheduleVehicleCheck);
+$('#profile-form').elements.model.addEventListener('input', () => {
+  clearTimeout(lookupTimer);
+  lookupTimer = setTimeout(checkVehicle, 250);
+});
 
 $('#profile-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const data = Object.fromEntries(new FormData(e.target));
   try {
-    const { user } = await api('/api/me', {
-      method: 'PUT',
-      body: JSON.stringify({
-        name: data.name,
-        neighborhood: data.neighborhood,
-        vehicle: { make: data.make, model: data.model, color: data.color, sizeClass: data.sizeClass || '' },
-      }),
+    const { user } = await send('PUT', '/api/me', {
+      name: data.name,
+      neighborhood: data.neighborhood,
+      vehicle: { make: data.make, model: data.model, color: data.color, sizeClass: data.sizeClass || '' },
     });
     me = user;
     route();
@@ -1236,117 +3085,843 @@ $('#profile-form').addEventListener('submit', async (e) => {
       $('#size-picker').hidden = false;
       $('#size-picker').scrollIntoView({ block: 'center' });
     }
-    toast(capitalize(err.message));
+    fail(err);
   }
 });
 
 $('#btn-profile-cancel').addEventListener('click', route);
 
-// ---------- spots ----------
+// ---------- maps ----------
 
-function fitBadge(spot) {
-  if (spot.isMine || !spot.fit) return '';
-  const longer = ft(Math.abs(spot.extraM));
-  if (spot.fit === 'fits') return '<span class="fit fits">✓ Your car fits</span>';
-  if (spot.fit === 'tight') return `<span class="fit tight">Tight — your car is ${longer} longer</span>`;
-  return `<span class="fit toobig">Too small — your car is ${longer} longer</span>`;
+function buildMaps() {
+  if (!config.grid || maps.area) return;
+  maps.area = new GridMap($('#area-map'), config.grid);
+  maps.announce = new GridMap($('#announce-map'), config.grid, { pinColor: '--accent' });
+  maps.request = new GridMap($('#request-map'), config.grid);
+  maps.connect = new GridMap($('#connect-map'), config.grid, { streetWidth: 0.3 });
 }
 
-function button(label, cls, onClick) {
-  const b = document.createElement('button');
-  b.textContent = label;
-  if (cls) b.className = cls;
-  b.addEventListener('click', onClick);
-  return b;
+// Turns a tap on a map into a street location and its block-level name.
+async function describe(raw) {
+  const query = new URLSearchParams({ x: raw.x.toFixed(2), y: raw.y.toFixed(2) });
+  return api(`/api/grid/describe?${query}`);
 }
 
-function spotCard(spot) {
-  const card = document.createElement('div');
-  card.className =
-    'card' +
-    (spot.mode === 'warming' ? ' warming' : '') +
-    (spot.isMine ? ' mine' : '') +
-    (spot.fit === 'too-big' ? ' dim' : '');
+window.addEventListener('resize', () => {
+  const map = { area: maps.area, announce: maps.announce, request: maps.request, connect: maps.connect }[currentView];
+  if (map && !map.raf) map.draw();
+});
 
-  const when = spot.mode === 'warming'
-    ? `🔥 Warming up — leaving in ${fmtCountdown(spot.leavingAt)}`
-    : `🕐 Leaving at ${fmtTime(spot.leavingAt)}`;
-  const size = `${classLabel(spot.sizeClass)} spot · fits cars up to about ${ft(spot.vehicleLengthM)}`;
+// ---------- setup step 2: where you want to park ----------
 
-  card.innerHTML = `
-    <div class="car">${escapeHtml(spot.car)}
-      ${spot.status === 'claimed' ? '<span class="badge claimed">claimed</span>' : ''}
-      ${spot.isMine ? '<span class="badge">your spot</span>' : ''}
-    </div>
-    <div class="size">${escapeHtml(size)}</div>
-    ${fitBadge(spot)}
-    <div class="when">${when}</div>
-    ${spot.locationText ? `<div class="loc">📍 ${escapeHtml(spot.locationText)}</div>` : ''}
-    ${spot.claimerName ? `<div class="loc">🚗 ${escapeHtml(spot.claimerName)} is heading there</div>` : ''}
-    <div class="card-actions"></div>
-  `;
+function radiusText(blocks) {
+  return `Within ${blocksText(blocks)} — about a ${blocks}-minute walk.`;
+}
 
-  const actions = card.querySelector('.card-actions');
-  if (spot.isMine) {
-    actions.append(
-      button("✅ I've left — handoff done", 'primary', () => act(`/api/spots/${spot.id}/complete`)),
-      button('Cancel', '', () => act(`/api/spots/${spot.id}/cancel`))
-    );
-  } else if (spot.claimedByMe) {
-    actions.append(document.createTextNode('You claimed this spot — good luck!'));
-  } else if (!spot.claimerName && spot.fit !== 'too-big') {
-    actions.append(button("🚗 I'm heading there", 'primary', () => act(`/api/spots/${spot.id}/claim`)));
+function drawArea() {
+  const form = $('#area-form').elements;
+  const any = form.anyDistance.checked;
+  maps.area.pin = ui.areaPin;
+  maps.area.radius = any ? Infinity : Number(form.radius.value);
+  maps.area.draw();
+  form.radius.disabled = any;
+  $('#area-radius-text').textContent = any
+    ? 'Any distance — you will be offered spots across the whole neighborhood.'
+    : radiusText(Number(form.radius.value));
+  $('#area-where').textContent = ui.areaPin ? `📍 ${ui.areaLabel}` : 'Tap the map to drop your pin.';
+}
+
+function openArea(editing) {
+  const form = $('#area-form').elements;
+  ui.areaPin = me.pin;
+  ui.areaLabel = me.pinLabel;
+  form.radius.max = config.maxRadiusBlocks;
+  form.radius.value = me.radiusBlocks;
+  form.anyDistance.checked = me.anyDistance;
+  $('#btn-area-cancel').hidden = !editing;
+  show('area');
+  maps.area.onPick = async (raw) => {
+    try {
+      const { pos, label } = await describe(raw);
+      ui.areaPin = pos;
+      ui.areaLabel = label;
+      drawArea();
+    } catch (err) {
+      fail(err);
+    }
+  };
+  drawArea();
+}
+
+$('#area-form').addEventListener('input', drawArea);
+
+$('#area-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ui.areaPin) {
+    toast('Tap the map to drop your pin first.');
+    return;
   }
-  if (!actions.hasChildNodes()) actions.remove();
+  const form = e.target.elements;
+  try {
+    const { user } = await send('PUT', '/api/me/area', {
+      pin: ui.areaPin,
+      radiusBlocks: Number(form.radius.value),
+      anyDistance: form.anyDistance.checked,
+    });
+    me = user;
+    route();
+  } catch (err) {
+    fail(err);
+  }
+});
+
+$('#btn-area-cancel').addEventListener('click', route);
+
+// ---------- home: notices ----------
+
+function leavingSpotPhrase(n) {
+  return n.location ? `the spot on ${n.location}` : 'the spot';
+}
+
+// Words for the one thing that most recently happened to this person.
+function noticeText(n) {
+  const next = n.rerouted === 'matched'
+    ? "We've already lined up another spot for you."
+    : "You're now first in line for the next spot that fits.";
+  switch (n.kind) {
+    case 'swap-completed':
+      return {
+        tone: 'ok',
+        title: 'Swap complete — +1 Kudos',
+        body: `You and ${n.buddy} pulled it off. You now have ${n.kudos} Kudos.`,
+      };
+    case 'spot-lost': {
+      if (n.role === 'leaver') {
+        return {
+          tone: 'warn',
+          title: `${n.buddy} couldn't get the spot`,
+          body: `${n.buddy} reported that ${leavingSpotPhrase(n)} was taken before they could park. No Kudos for this one.`,
+        };
+      }
+      const who = { 'non-app': "a driver who isn't on SpotSwap", 'app-user': 'a different SpotSwap driver' }[n.reason] || 'someone else';
+      return {
+        tone: 'warn',
+        title: 'Your spot was taken',
+        body: `${n.buddy} let us know that ${leavingSpotPhrase(n)} went to ${who}. No Kudos for this one. ${next}`,
+      };
+    }
+    case 'swap-cancelled':
+      if (n.role === 'leaver') {
+        return {
+          tone: 'warn',
+          title: `${n.buddy} cancelled`,
+          body: `Your spot on ${n.location} is on offer to other neighbors again.`,
+        };
+      }
+      return {
+        tone: 'warn',
+        title: `${n.buddy} is no longer leaving`,
+        body: `${capitalize(leavingSpotPhrase(n))} isn't opening up after all. ${next}`,
+      };
+    case 'swap-timed-out':
+      return {
+        tone: 'warn',
+        title: 'Swap not confirmed',
+        body: `Nobody confirmed your swap with ${n.buddy}, so no Kudos were awarded. Next time, tap “Handoff done” or “I'm parked”.`,
+      };
+    case 'request-expired':
+      return {
+        tone: 'warn',
+        title: 'No spot opened up',
+        body: 'We kept looking but nothing that fits opened up near you. Try again, or widen your parking area.',
+      };
+    default:
+      return { tone: 'warn', title: 'Update', body: '' };
+  }
+}
+
+async function dismissNotice() {
+  const notice = appState.notice;
+  if (!notice) return;
+  appState.notice = null;
+  renderNotice();
+  try {
+    await send('POST', '/api/notice/dismiss', { id: notice.id });
+  } catch {
+    /* it will simply show again on the next refresh */
+  }
+}
+
+function renderNotice() {
+  const box = $('#notice');
+  const notice = appState.notice;
+  box.hidden = !notice;
+  if (!notice) return;
+  const words = noticeText(notice);
+  box.className = `notice ${words.tone}`;
+  box.replaceChildren(
+    h('strong', { text: words.title }),
+    h('p', { text: words.body }),
+    button('Dismiss', 'link', dismissNotice)
+  );
+}
+
+// ---------- home: your swap ----------
+
+function arrivalText(at) {
+  const mins = minutesUntil(at);
+  return mins <= 1 ? 'arriving now' : `about ${mins} min away`;
+}
+
+// What to say to the person who just ended a swap that didn't work out.
+function reroutedToast(result) {
+  if (!result.buddy) return 'Thanks for letting us know.';
+  return result.rerouted === 'matched'
+    ? `No Kudos for this one. ${result.buddy} has been sent on to another spot.`
+    : `No Kudos for this one. ${result.buddy} has been told and is now first in line for the next spot.`;
+}
+
+async function completeSwap(spot) {
+  try {
+    const result = await send('POST', `/api/spots/${spot.id}/complete`);
+    if (!result.swapped) toast('Your announcement has ended.');
+    await refresh();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+async function cancelAnnouncement(spot) {
+  try {
+    const result = await send('POST', `/api/spots/${spot.id}/cancel`);
+    if (result.buddy) toast(reroutedToast(result));
+    await refresh();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+// The leaver's side of "someone else took the spot".
+async function leaverReportsLost(spot, reason) {
+  try {
+    const result = await send('POST', `/api/spots/${spot.id}/lost`, { reason });
+    ui.lostPanel = null;
+    toast(reroutedToast(result));
+    await refresh();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+// The taker's side: they arrived and the spot was gone.
+async function takerReportsLost(spot) {
+  try {
+    await send('POST', `/api/spots/${spot.id}/lost`, { reason: 'unknown' });
+    ui.lostPanel = null;
+    openConnect({
+      intro: 'rerouting',
+      banner: {
+        tone: 'warn',
+        title: 'Sorry about that',
+        body: "No Kudos for this swap. You've been moved to the front of the line.",
+      },
+    });
+    await refresh();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+async function cancelRequest() {
+  try {
+    await send('POST', '/api/requests/cancel');
+    if (currentView === 'connect') closeConnect();
+    await refresh();
+  } catch (err) {
+    fail(err);
+  }
+}
+
+async function claimSpot(spot) {
+  try {
+    await send('POST', `/api/spots/${spot.id}/claim`);
+    await refresh();
+    window.scrollTo(0, 0);
+  } catch (err) {
+    fail(err);
+    refresh();
+  }
+}
+
+function lostPanel(spot, role) {
+  const close = () => {
+    ui.lostPanel = null;
+    renderApp();
+  };
+  if (role === 'taker') {
+    return h('div', { class: 'panel' },
+      h('p', { text: 'Was someone else in the spot when you got there?' }),
+      h('p', { class: 'muted small', text: "No Kudos are awarded for this swap. We'll look for another spot straight away, and you go to the front of the line." }),
+      h('div', { class: 'card-actions' },
+        button('Yes — find me another', 'primary', () => takerReportsLost(spot)),
+        button('Never mind', '', close))
+    );
+  }
+  const name = `lost-${spot.id}`;
+  const panel = h('div', { class: 'panel' },
+    h('p', { text: 'Who took the spot?' }),
+    h('label', { class: 'check' },
+      h('input', { type: 'radio', name, value: 'non-app', checked: true }),
+      h('span', { text: "A driver who isn't on SpotSwap" })),
+    h('label', { class: 'check' },
+      h('input', { type: 'radio', name, value: 'app-user' }),
+      h('span', { text: `A different SpotSwap driver, not ${spot.claimerName}` })),
+    h('p', { class: 'muted small', text: `No Kudos are awarded for this swap. ${spot.claimerName} will be told right away and moved to the front of the line.` })
+  );
+  panel.append(h('div', { class: 'card-actions' },
+    button('Cancel this swap', 'primary', () => leaverReportsLost(spot, panel.querySelector('input:checked').value)),
+    button('Never mind', '', close)));
+  return panel;
+}
+
+// Your own announcement.
+function leaverCard(spot) {
+  const matched = spot.status === 'claimed';
+  const card = h('div', { class: `card mine${spot.mode === 'warming' ? ' warming' : ''}` },
+    h('div', { class: 'eyebrow', text: "You're leaving" }),
+    h('div', { class: 'car' }, spot.car, matched ? h('span', { class: 'badge claimed', text: 'matched' }) : null),
+    h('div', { class: 'size', text: `Frees a ${sizeText(spot)}` }),
+    h('div', { class: 'when', text: whenText(spot) }),
+    h('div', { class: 'loc', text: whereText(spot) }),
+    h('div', { class: 'buddy', text: matched
+      ? `🚗 ${spot.claimerName} ${kudos(spot.claimerKudos)} is your swap buddy — ${arrivalText(spot.claimerArriveAt)}`
+      : 'Waiting for a swap buddy…' })
+  );
+  if (ui.lostPanel === spot.id && matched) {
+    card.append(lostPanel(spot, 'leaver'));
+  } else if (matched) {
+    card.append(h('div', { class: 'card-actions' },
+      button('✅ Handoff done', 'primary', () => completeSwap(spot)),
+      button('Someone else took it', '', () => { ui.lostPanel = spot.id; renderApp(); }),
+      button('Cancel', '', () => cancelAnnouncement(spot))));
+  } else {
+    card.append(h('div', { class: 'card-actions' },
+      button("I've left", '', () => completeSwap(spot)),
+      button('Cancel', '', () => cancelAnnouncement(spot))));
+  }
   return card;
 }
 
-async function act(path) {
+// The spot you've been matched with.
+function takerCard(spot, request) {
+  const from = request.usesSavedPin ? 'your pin' : 'where you searched';
+  const distance = request.spotDistanceBlocks < 0.5 ? `right by ${from}` : `${blocksText(request.spotDistanceBlocks)} from ${from}`;
+  const card = h('div', { class: `card mine${spot.mode === 'warming' ? ' warming' : ''}` },
+    h('div', { class: 'eyebrow' }, "You're taking a spot",
+      request.rerouted ? h('span', { class: 'badge', text: 'rerouted' }) : null),
+    h('div', { class: 'car' }, `Look for: ${spot.car}`),
+    h('div', { class: 'size', text: `${spot.ownerName} ${kudos(spot.ownerKudos)} · ${sizeText(spot)}` }),
+    fitBadge(spot),
+    h('div', { class: 'when', text: whenText(spot) }),
+    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+  );
+  if (ui.lostPanel === spot.id) {
+    card.append(lostPanel(spot, 'taker'));
+  } else {
+    card.append(h('div', { class: 'card-actions' },
+      button("✅ I'm parked", 'primary', () => completeSwap(spot)),
+      button('It was taken', '', () => { ui.lostPanel = spot.id; renderApp(); }),
+      button('Cancel', '', cancelRequest)));
+  }
+  return card;
+}
+
+function queueText(request) {
+  return request.queuePosition === 1 ? "You're first in line" : `You're #${request.queuePosition} in line`;
+}
+
+// A request that hasn't been matched yet.
+function waitingCard(request) {
+  const scheduled = request.status === 'scheduled';
+  return h('div', { class: 'card mine' },
+    h('div', { class: 'eyebrow' }, scheduled ? 'Request scheduled' : 'Looking for a spot',
+      request.priority ? h('span', { class: 'badge', text: 'priority' }) : null),
+    h('div', { class: 'when', text: scheduled
+      ? `We'll start looking at ${fmtTime(request.activeAt)}, for your arrival around ${fmtTime(request.arriveAt)}.`
+      : `${queueText(request)} near ${request.centerLabel}.` }),
+    h('div', { class: 'card-actions' },
+      button('See progress', 'primary', () => openConnect({ intro: 'resume' })),
+      button('Cancel request', '', cancelRequest))
+  );
+}
+
+// ---------- home: the list ----------
+
+function feedCard(spot) {
+  const matchedElsewhere = appState.request && appState.request.status === 'matched';
+  const distance = spot.distanceBlocks < 0.5 ? 'right by your pin' : `${blocksText(spot.distanceBlocks)} from your pin`;
+  const card = h('div', { class: `card${spot.mode === 'warming' ? ' warming' : ''}${spot.fit === 'too-big' ? ' dim' : ''}` },
+    h('div', { class: 'car' }, spot.car, spot.status === 'claimed' ? h('span', { class: 'badge claimed', text: 'taken' }) : null),
+    h('div', { class: 'size', text: `${spot.ownerName} ${kudos(spot.ownerKudos)} · ${sizeText(spot)}` }),
+    fitBadge(spot),
+    h('div', { class: 'when', text: whenText(spot) }),
+    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+  );
+  if (spot.status !== 'claimed' && spot.fit !== 'too-big' && !matchedElsewhere) {
+    card.append(h('div', { class: 'card-actions' }, button("🚗 I'll take it", 'primary', () => claimSpot(spot))));
+  }
+  return card;
+}
+
+function renderHeader() {
+  const v = me.vehicle;
+  // replaceChildren() would print a null as the word "null", so build the list first.
+  const parts = [`${me.name} · ${kudos(me.kudos)} Kudos`];
+  if (me.pro) parts.push(h('span', { class: 'badge pro', text: 'Pro' }));
+  parts.push(` · ${v.label} (${classLabel(v.sizeClass)}, ${ft(v.lengthM)}) · #${me.neighborhood}`);
+  $('#me-label').replaceChildren(...parts);
+  $('#btn-pro').textContent = me.pro ? 'Pro is on — turn off' : 'Try Pro';
+}
+
+function renderApp() {
+  if (currentView !== 'app' || !me) return;
+  renderNotice();
+
+  const mine = appState.spots.find((s) => s.isMine);
+  const request = appState.request;
+  const matchedSpot = request && request.status === 'matched' ? appState.spots.find((s) => s.id === request.spotId) : null;
+  const others = appState.spots.filter((s) => !s.isMine && !s.claimedByMe);
+
+  const requestBox = $('#my-request-card');
+  requestBox.hidden = !request;
+  requestBox.replaceChildren();
+  if (matchedSpot) requestBox.append(takerCard(matchedSpot, request));
+  else if (request) requestBox.append(waitingCard(request));
+
+  const spotBox = $('#my-spot-card');
+  spotBox.hidden = !mine;
+  spotBox.replaceChildren();
+  if (mine) spotBox.append(leaverCard(mine));
+
+  $('#btn-request').hidden = !!request;
+  $('#btn-announce').hidden = !!mine;
+
+  $('#area-summary').textContent = me.anyDistance
+    ? `📍 Anywhere in the neighborhood — your pin is on ${me.pinLabel}`
+    : `📍 Within ${blocksText(me.radiusBlocks)} of ${me.pinLabel}`;
+  $('#any-distance').checked = me.anyDistance;
+
+  const hideTooSmall = $('#hide-too-small').checked;
+  const tooSmall = (s) => hideTooSmall && s.fit === 'too-big';
+  const tooFar = (s) => !me.anyDistance && !s.inRange;
+  const visible = others.filter((s) => !tooSmall(s) && !tooFar(s));
+  const hiddenFar = others.filter(tooFar).length;
+  const hiddenSmall = others.filter((s) => !tooFar(s) && tooSmall(s)).length;
+
+  const list = $('#spot-list');
+  list.replaceChildren();
+  if (visible.length) {
+    visible.forEach((s) => list.append(feedCard(s)));
+  } else {
+    list.append(h('p', { class: 'muted', text: hiddenFar || hiddenSmall
+      ? 'No spots that suit you right now.'
+      : 'No spots opening right now. Announcements appear here live.' }));
+  }
+
+  const count = (n) => `${n} spot${n === 1 ? '' : 's'}`;
+  const notes = [];
+  if (hiddenFar) notes.push(`${count(hiddenFar)} farther than ${blocksText(me.radiusBlocks)} from your pin`);
+  if (hiddenSmall) notes.push(`${count(hiddenSmall)} too small for your ${me.vehicle.make} ${me.vehicle.model}`);
+  $('#hidden-note').hidden = !notes.length;
+  $('#hidden-note').textContent = `Hidden: ${notes.join(', and ')}.`;
+}
+
+$('#hide-too-small').addEventListener('change', (e) => {
+  localStorage.setItem(HIDE_KEY, e.target.checked ? '1' : '0');
+  renderApp();
+});
+
+// "I don't mind walking" is saved with the account, because matching uses it too.
+$('#any-distance').addEventListener('change', async (e) => {
   try {
-    await api(path, { method: 'POST' });
+    const { user } = await send('PUT', '/api/me/area', {
+      pin: me.pin,
+      radiusBlocks: me.radiusBlocks,
+      anyDistance: e.target.checked,
+    });
+    me = user;
     await refresh();
   } catch (err) {
-    toast(capitalize(err.message));
+    fail(err);
+    renderApp();
+  }
+});
+
+$('#btn-edit-area').addEventListener('click', () => openArea(true));
+$('#btn-request').addEventListener('click', openRequest);
+$('#btn-announce').addEventListener('click', openAnnounce);
+
+for (const back of document.querySelectorAll('[data-back]')) {
+  back.addEventListener('click', () => {
+    show('app');
+    renderApp();
+  });
+}
+
+// ---------- leaving a spot ----------
+
+function drawAnnounce() {
+  maps.announce.pin = ui.announcePos;
+  maps.announce.draw();
+  $('#announce-where').textContent = `📍 ${ui.announceLabel}`;
+}
+
+function openAnnounce() {
+  const form = $('#announce-form');
+  form.reset();
+  // Most people park near where they live, so start at the saved pin.
+  ui.announcePos = me.pin;
+  ui.announceLabel = me.pinLabel;
+  $('#warming-label').textContent = `🔥 I'm warming up — leaving in about ${config.gracePeriodMinutes} minutes`;
+  $('#announce-time').hidden = true;
+  $('#announce-size').textContent =
+    `Your ${me.vehicle.label} frees a ${classLabel(me.vehicle.sizeClass)} spot (about ${ft(me.vehicle.lengthM)}), so it will be offered to cars that size or smaller.`;
+  show('announce');
+  maps.announce.onPick = async (raw) => {
+    try {
+      const { pos, label } = await describe(raw);
+      ui.announcePos = pos;
+      ui.announceLabel = label;
+      drawAnnounce();
+    } catch (err) {
+      fail(err);
+    }
+  };
+  drawAnnounce();
+}
+
+$('#announce-form').addEventListener('change', (e) => {
+  const scheduled = e.currentTarget.elements.mode.value === 'scheduled';
+  $('#announce-time').hidden = !scheduled;
+  e.currentTarget.elements.time.required = scheduled;
+});
+
+$('#announce-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target.elements;
+  const payload = { mode: form.mode.value, pos: ui.announcePos, note: form.note.value };
+  if (payload.mode === 'scheduled') {
+    const [hours, minutes] = form.time.value.split(':').map(Number);
+    const leaving = new Date();
+    leaving.setHours(hours, minutes, 0, 0);
+    if (leaving.getTime() <= Date.now()) leaving.setDate(leaving.getDate() + 1);
+    payload.leavingAt = leaving.getTime();
+  }
+  try {
+    const { spot } = await send('POST', '/api/spots', payload);
+    show('app');
+    await refresh();
+    toast(spot.status === 'claimed'
+      ? `${spot.claimerName} was already waiting and is on the way.`
+      : 'Announced. Neighbors who fit this spot can see it now.');
+  } catch (err) {
+    fail(err);
+  }
+});
+
+// ---------- requesting a spot ----------
+
+function drawRequest() {
+  const form = $('#request-form').elements;
+  const elsewhere = form.where.value === 'other';
+  const center = elsewhere ? ui.requestCenter || me.pin : me.pin;
+  const label = elsewhere ? ui.requestLabel || me.pinLabel : me.pinLabel;
+  const any = form.anyDistance.checked;
+
+  maps.request.pin = center;
+  maps.request.radius = any ? Infinity : me.radiusBlocks;
+  maps.request.onPick = elsewhere ? pickRequestCenter : null;
+  $('#request-map').classList.toggle('pickable', elsewhere);
+  maps.request.draw();
+
+  $('#request-pin-label').textContent = `Near my saved pin — ${me.pinLabel}`;
+  $('#request-where').textContent = any
+    ? `📍 Anywhere in the neighborhood, starting from ${label}`
+    : `📍 Within ${blocksText(me.radiusBlocks)} of ${label}`;
+
+  const later = form.when.value === 'later';
+  $('#prearrival').hidden = !(later && me.pro);
+  $('#pro-upsell').hidden = !(later && !me.pro);
+  $('#request-form').querySelector('button[type=submit]').disabled = later && !me.pro;
+}
+
+async function pickRequestCenter(raw) {
+  try {
+    const { pos, label } = await describe(raw);
+    ui.requestCenter = pos;
+    ui.requestLabel = label;
+    drawRequest();
+  } catch (err) {
+    fail(err);
   }
 }
 
-async function refresh() {
-  if (!me) return;
+function openRequest() {
+  const form = $('#request-form');
+  form.reset();
+  ui.requestCenter = null;
+  ui.requestLabel = '';
+  form.elements.anyDistance.checked = me.anyDistance;
+  form.elements.arriveIn.replaceChildren(...ARRIVE_OPTIONS.map((m) => new Option(`${m} minutes`, m, m === 15, m === 15)));
+  form.elements.lead.replaceChildren(
+    new Option('right away', 0),
+    ...config.leadMinutesOptions.slice().sort((a, b) => b - a).map((m) => new Option(`when I'm ${m} minutes away`, m))
+  );
+  show('request');
+  drawRequest();
+}
+
+$('#request-form').addEventListener('change', drawRequest);
+
+$('#btn-try-pro').addEventListener('click', () => setPro(true));
+
+async function setPro(on) {
   try {
-    const { spots } = await api('/api/spots');
-    const mine = spots.find((s) => s.isMine);
-    const others = spots.filter((s) => !s.isMine);
-
-    const myCard = $('#my-spot-card');
-    myCard.hidden = !mine;
-    myCard.replaceChildren();
-    if (mine) myCard.appendChild(spotCard(mine));
-    $('#announce-panel').hidden = !!mine;
-
-    const hideTooSmall = $('#hide-too-small').checked;
-    const visible = others.filter((s) => !(hideTooSmall && s.fit === 'too-big'));
-    const hiddenCount = others.length - visible.length;
-
-    const list = $('#spot-list');
-    list.replaceChildren();
-    if (!visible.length) {
-      const p = document.createElement('p');
-      p.className = 'muted';
-      p.textContent = hiddenCount
-        ? 'No spots that fit your car right now.'
-        : 'No spots opening right now. Announcements appear here live.';
-      list.appendChild(p);
-    } else {
-      visible.forEach((s) => list.appendChild(spotCard(s)));
-    }
-
-    const hiddenNote = $('#hidden-note');
-    hiddenNote.hidden = !hiddenCount;
-    hiddenNote.textContent =
-      `${hiddenCount} spot${hiddenCount === 1 ? '' : 's'} hidden — too small for your ${me.vehicle.make} ${me.vehicle.model}.`;
+    const { user } = await send('PUT', '/api/me/pro', { pro: on });
+    me = user;
+    renderHeader();
+    if (currentView === 'request') drawRequest();
+    toast(on ? 'Pro is on. Nothing is charged in this prototype.' : 'Pro is off.');
   } catch (err) {
-    if (me) toast(capitalize(err.message));
+    fail(err);
   }
+}
+
+$('#btn-pro').addEventListener('click', () => setPro(!me.pro));
+
+$('#request-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const form = e.target.elements;
+  const payload = { anyDistance: form.anyDistance.checked };
+  if (form.where.value === 'other' && ui.requestCenter) payload.center = ui.requestCenter;
+  if (form.when.value === 'later') {
+    payload.arriveInMinutes = Number(form.arriveIn.value);
+    payload.startWhenMinutesAway = Number(form.lead.value);
+  }
+
+  // Show the search while the request is being made, not after.
+  openConnect({ intro: 'looking', pending: true, center: payload.center || me.pin });
+  try {
+    await send('POST', '/api/requests', payload);
+    await refresh();
+    if (ui.connect) ui.connect.pending = false;
+    renderConnect();
+  } catch (err) {
+    ui.connect = null;
+    show('request');
+    drawRequest();
+    fail(err);
+  }
+});
+
+// ---------- being connected ----------
+
+const LOOKING_LINES = [
+  'Looking at who is about to leave…',
+  'Checking which spots fit your car…',
+  'Lining you up with a neighbor…',
+];
+
+function closeConnect() {
+  const banner = ui.connect && ui.connect.noticeId;
+  ui.connect = null;
+  show('app');
+  // A notice that was shown on the connecting screen has been read.
+  if (banner && appState.notice && appState.notice.id === banner) dismissNotice();
+  renderApp();
+}
+
+// intro: 'looking' for a new request, 'rerouting' after losing a spot,
+// 'resume' when coming back to a request already in progress.
+function openConnect({ intro, banner, pending, center, noticeId }) {
+  const request = appState.request;
+  ui.connect = {
+    intro,
+    banner: banner || null,
+    noticeId: noticeId || null,
+    pending: !!pending,
+    revealAt: intro === 'resume' ? 0 : Date.now() + MIN_CONNECT_MS,
+  };
+  show('connect');
+
+  const pin = center || (request && request.center) || me.pin;
+  const map = maps.connect;
+  map.setView(pin, CONNECT_SPAN);
+  map.pin = pin;
+  map.radius = null;
+  map.target = null;
+  map.startAmbient();
+
+  // Re-render as the status lines change and when the minimum wait is over.
+  for (let i = 1; i * 900 < MIN_CONNECT_MS; i++) connectTimers.push(setTimeout(renderConnect, i * 900));
+  connectTimers.push(setTimeout(renderConnect, MIN_CONNECT_MS + 40));
+  renderConnect();
+}
+
+function connectedCard(spot, request) {
+  const from = request.usesSavedPin ? 'your pin' : 'where you searched';
+  const distance = request.spotDistanceBlocks < 0.5 ? `right by ${from}` : `${blocksText(request.spotDistanceBlocks)} from ${from}`;
+  return h('div', { class: `card mine${spot.mode === 'warming' ? ' warming' : ''}` },
+    h('div', { class: 'car' }, `Look for: ${spot.car}`),
+    h('div', { class: 'size', text: sizeText(spot) }),
+    fitBadge(spot),
+    h('div', { class: 'when', text: whenText(spot) }),
+    h('div', { class: 'loc', text: `${whereText(spot)} · ${distance}` })
+  );
+}
+
+function renderConnect() {
+  if (currentView !== 'connect' || !ui.connect) return;
+  const state = ui.connect;
+  const request = appState.request;
+  const map = maps.connect;
+  const title = $('#connect-title');
+  const sub = $('#connect-sub');
+  const result = $('#connect-result');
+  const actions = $('#connect-actions');
+
+  const bannerBox = $('#connect-banner');
+  bannerBox.hidden = !state.banner;
+  if (state.banner) {
+    bannerBox.className = `notice ${state.banner.tone}`;
+    bannerBox.replaceChildren(h('strong', { text: state.banner.title }), h('p', { text: state.banner.body }));
+  }
+
+  const keepBrowsing = button('Keep browsing', '', closeConnect);
+  const cancel = button('Cancel request', '', cancelRequest);
+  result.hidden = true;
+  result.replaceChildren();
+
+  const elapsed = MIN_CONNECT_MS - (state.revealAt - Date.now());
+  if (state.pending || Date.now() < state.revealAt) {
+    title.textContent = state.intro === 'rerouting' ? 'Finding you another spot…' : 'Finding you a spot…';
+    sub.textContent = LOOKING_LINES[Math.min(LOOKING_LINES.length - 1, Math.max(0, Math.floor(elapsed / 900)))];
+    actions.replaceChildren(state.pending ? '' : cancel);
+    return;
+  }
+
+  if (!request) {
+    closeConnect(); // finished, cancelled or expired while this screen was open
+    return;
+  }
+
+  const spot = request.status === 'matched' ? appState.spots.find((s) => s.id === request.spotId) : null;
+  if (spot) {
+    if (!map.target || map.target.x !== spot.pos.x || map.target.y !== spot.pos.y) {
+      map.target = spot.pos;
+      map.flyToShow(map.pin, spot.pos, CONNECT_SPAN);
+    }
+    title.textContent = request.rerouted ? 'Rerouted — you have a new spot' : 'Connected!';
+    sub.textContent = `Your swap buddy is ${spot.ownerName} ${kudos(spot.ownerKudos)}. Head over, and tap “I'm parked” once you're in.`;
+    result.hidden = false;
+    result.append(connectedCard(spot, request));
+    actions.replaceChildren(button('Got it', 'primary', closeConnect));
+    return;
+  }
+
+  map.target = null;
+  if (request.status === 'scheduled') {
+    title.textContent = `We'll start looking at ${fmtTime(request.activeAt)}`;
+    sub.textContent = `That is when you should be about ${Math.round((request.arriveAt - request.activeAt) / 60000)} minutes away. You don't need to keep this screen open.`;
+  } else {
+    title.textContent = request.priority ? "You're next — priority" : queueText(request);
+    sub.textContent = request.priority
+      ? "Nothing that fits is open this minute. Because you lost a spot, you're ahead of everyone else for the next one."
+      : `Nothing that fits is open this minute near ${request.centerLabel}. We'll connect you the moment something is.`;
+  }
+  actions.replaceChildren(keepBrowsing, cancel);
+}
+
+// ---------- account ----------
+
+$('#btn-edit-profile').addEventListener('click', () => openProfile(true));
+
+$('#btn-logout').addEventListener('click', async () => {
+  try {
+    await send('POST', '/api/auth/logout');
+  } catch {
+    /* signing out locally is what matters */
+  }
+  signOutLocal();
+});
+
+$('#btn-delete').addEventListener('click', async () => {
+  if (!confirm('Delete your account? This removes your profile, vehicle, Kudos and anything you have in progress. It cannot be undone.')) {
+    return;
+  }
+  try {
+    await api('/api/me', { method: 'DELETE' });
+    signOutLocal();
+    toast('Your account has been deleted.');
+  } catch (err) {
+    fail(err);
+  }
+});
+
+// ---------- keeping the screen current ----------
+
+// A spot being lost reroutes the taker automatically, so show them.
+function reactToNotice() {
+  const notice = appState.notice;
+  const firstLoad = ui.seenNoticeId === undefined;
+  if (!notice) {
+    ui.seenNoticeId = null;
+    return;
+  }
+  if (notice.id === ui.seenNoticeId) return;
+  ui.seenNoticeId = notice.id;
+  const lostMySpot = notice.role === 'taker' && (notice.kind === 'spot-lost' || notice.kind === 'swap-cancelled');
+  if (!firstLoad && lostMySpot && appState.request && ['app', 'connect'].includes(currentView)) {
+    openConnect({ intro: 'rerouting', banner: noticeText(notice), noticeId: notice.id });
+  }
+}
+
+function renderCurrent() {
+  if (currentView === 'app') renderApp();
+  else if (currentView === 'connect') renderConnect();
+}
+
+let inFlight = null;
+let queued = null;
+
+async function loadState() {
+  try {
+    const state = await api('/api/state');
+    me = state.user;
+    appState = state;
+    renderHeader();
+    reactToNotice();
+    renderCurrent();
+  } catch (err) {
+    if (me) fail(err);
+  }
+}
+
+// Fetches fresh state. A call made while one is already running waits for a
+// new fetch that starts afterwards, so callers never get stale data.
+function refresh() {
+  if (!me) return Promise.resolve();
+  if (!inFlight) {
+    inFlight = loadState().finally(() => { inFlight = null; });
+    return inFlight;
+  }
+  if (!queued) {
+    queued = inFlight.then(() => {
+      queued = null;
+      return refresh();
+    });
+  }
+  return queued;
 }
 
 // Live updates: a single-use ticket opens the stream, so the session token
@@ -1362,7 +3937,7 @@ async function connectStream() {
     if (me) streamRetry = setTimeout(connectStream, 5000);
   };
   try {
-    const { ticket } = await api('/api/stream-ticket', { method: 'POST' });
+    const { ticket } = await send('POST', '/api/stream-ticket');
     stream = new EventSource(`/api/stream?ticket=${encodeURIComponent(ticket)}`);
     stream.addEventListener('update', refresh);
     stream.onerror = retry;
@@ -1371,95 +3946,18 @@ async function connectStream() {
   }
 }
 
-$('#btn-warming').addEventListener('click', () => {
-  $('#warming-form').hidden = false;
-  $('#schedule-form').hidden = true;
-});
-
-$('#btn-schedule').addEventListener('click', () => {
-  $('#schedule-form').hidden = false;
-  $('#warming-form').hidden = true;
-});
-
-$('#warming-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const { locationText } = Object.fromEntries(new FormData(e.target));
-  try {
-    await api('/api/spots', { method: 'POST', body: JSON.stringify({ mode: 'warming', locationText }) });
-    e.target.reset();
-    e.target.hidden = true;
-    await refresh();
-  } catch (err) {
-    toast(capitalize(err.message));
-  }
-});
-
-$('#schedule-form').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const { time, locationText } = Object.fromEntries(new FormData(e.target));
-  const [h, m] = time.split(':').map(Number);
-  const leaving = new Date();
-  leaving.setHours(h, m, 0, 0);
-  if (leaving.getTime() <= Date.now()) leaving.setDate(leaving.getDate() + 1);
-  try {
-    await api('/api/spots', {
-      method: 'POST',
-      body: JSON.stringify({ mode: 'scheduled', leavingAt: leaving.getTime(), locationText }),
-    });
-    e.target.reset();
-    e.target.hidden = true;
-    await refresh();
-  } catch (err) {
-    toast(capitalize(err.message));
-  }
-});
-
-$('#hide-too-small').addEventListener('change', (e) => {
-  localStorage.setItem(HIDE_KEY, e.target.checked ? '1' : '0');
-  refresh();
-});
-
-// ---------- account ----------
-
-$('#btn-edit-profile').addEventListener('click', () => openProfile(true));
-
-$('#btn-logout').addEventListener('click', async () => {
-  try {
-    await api('/api/auth/logout', { method: 'POST' });
-  } catch {
-    /* signing out locally is what matters */
-  }
-  signOutLocal();
-});
-
-$('#btn-delete').addEventListener('click', async () => {
-  if (!confirm('Delete your account? This removes your profile, vehicle and any spot you have announced. It cannot be undone.')) {
-    return;
-  }
-  try {
-    await api('/api/me', { method: 'DELETE' });
-    signOutLocal();
-    toast('Your account has been deleted.');
-  } catch (err) {
-    toast(capitalize(err.message));
-  }
-});
-
-// ---------- startup ----------
-
 async function enterApp() {
   show('app');
-  const v = me.vehicle;
-  $('#me-label').textContent =
-    `${me.name} · ${v.label} (${classLabel(v.sizeClass)}, ${ft(v.lengthM)}) · #${me.neighborhood}`;
+  renderHeader();
   $('#grace-note').textContent =
     `"Warming up" gives you a ${config.gracePeriodMinutes}-minute window; announcements delete themselves when they expire.`;
-  $('#btn-warming').textContent = `🔥 Warming up now (${config.gracePeriodMinutes} min)`;
   $('#hide-too-small').checked = localStorage.getItem(HIDE_KEY) !== '0';
   await refresh();
-  connectStream();
-  clearInterval(pollTimer);
-  pollTimer = setInterval(refresh, POLL_MS);
+  if (!pollTimer) {
+    connectStream();
+    pollTimer = setInterval(refresh, POLL_MS);
+    tickTimer = setInterval(renderCurrent, 15 * 1000); // keeps countdowns moving
+  }
 }
 
 async function boot() {
@@ -1470,6 +3968,7 @@ async function boot() {
     /* defaults stand; the profile form still works without suggestions */
   }
   renderCatalogLists();
+  buildMaps();
   if (token) {
     try {
       me = (await api('/api/me')).user;
@@ -1488,28 +3987,60 @@ boot();
 
 </script>
 <script>
-// Extra controls that exist only in the standalone demo: an explanation
-// banner, a "demo neighbor" generator, and a grace-period dial.
+// Controls that exist only in the standalone demo: an explanation banner, the
+// switch for the made-up neighbors, a way to trigger the "someone else took
+// the spot" edge case, and a grace-period dial.
 (function () {
   'use strict';
 
   const demo = window.SpotSwapDemo;
+  const $ = (sel) => document.querySelector(sel);
 
-  const banner = document.createElement('div');
-  banner.className = 'note';
-  banner.innerHTML =
-    '<strong>Standalone demo.</strong> Nothing leaves this browser: the "server" and its accounts ' +
-    'live in this browser\'s storage, and sign-in codes appear on screen instead of being emailed. ' +
-    '<strong>Open this file in a second tab</strong> and sign in with a different email to be another neighbor.';
-  document.querySelector('header').after(banner);
+  function box(className, html) {
+    const el = document.createElement('div');
+    el.className = className;
+    el.innerHTML = html; // fixed text from this file, never user input
+    return el;
+  }
 
-  const panel = document.createElement('div');
-  panel.innerHTML =
-    '<button id="btn-demo" class="big">🧑‍🤝‍🧑 Add a demo neighbor\'s spot</button>' +
-    '<p class="small muted" style="margin:.75rem 0 0">Demo setting — "warming up" window: ' +
+  $('header').after(box('note',
+    '<strong>Standalone demo.</strong> Nothing leaves this browser: the "server" and its accounts live in ' +
+    'this browser\'s storage, sign-in codes appear on screen instead of being emailed, and the neighbors ' +
+    'are made up. <strong>Open this file in a second tab</strong> and sign in with a different email to ' +
+    'be a second real person.'));
+
+  // Shown under the "You're taking a spot" card when the leaver is a demo neighbor.
+  const strip = box('note warn',
+    '<p><strong>Try the edge case.</strong> <span id="demo-lost-text"></span></p>' +
+    '<button type="button" id="btn-demo-lost">Someone else takes this spot</button>');
+  strip.hidden = true;
+  $('#my-request-card').after(strip);
+
+  const panel = box('note',
+    '<p><strong>Demo controls</strong></p>' +
+    '<label class="check"><input type="checkbox" id="demo-autoplay"><span>Neighbors join in on their own: one ' +
+    'offers a spot a few seconds after you ask for one, and one takes the spot you announce. Turn this off ' +
+    'to play both sides yourself in two tabs.</span></label>' +
+    '<button type="button" id="btn-demo" class="big">🧑‍🤝‍🧑 Add a neighbor\'s spot to the list</button>' +
+    '<p class="small muted" style="margin:.75rem 0 0">"Warming up" window: ' +
     '<input id="demo-grace" type="number" min="1" max="60" ' +
-    'style="display:inline-block;width:4.5rem;margin:0 .25rem;padding:.3rem .5rem"> minutes</p>';
-  document.querySelector('#grace-note').before(panel);
+    'style="display:inline-block;width:4.5rem;margin:0 .25rem;padding:.3rem .5rem"> minutes</p>');
+  $('.account-links').before(panel);
+
+  async function update() {
+    const status = await demo.status();
+    strip.hidden = !status.matchedWithNeighbor;
+    if (status.matchedWithNeighbor) {
+      $('#demo-lost-text').textContent =
+        `Pretend a driver who isn't on SpotSwap pulls into ${status.leaverName}'s spot before you get there, ` +
+        `and ${status.leaverName} cancels the swap.`;
+    }
+  }
+  demo.onChange(update);
+  setInterval(update, 1500);
+  update();
+
+  $('#btn-demo-lost').addEventListener('click', () => demo.neighborLosesSpot());
 
   const FIT_TEXT = {
     fits: 'it fits your car',
@@ -1517,12 +4048,19 @@ boot();
     'too-big': "it's too small for your car",
   };
 
-  panel.querySelector('#btn-demo').addEventListener('click', () => {
-    const added = demo.addNeighbor();
-    if (added) window.toast(`${added.name} is leaving in a ${added.car} — ${FIT_TEXT[added.fit]}.`);
+  $('#btn-demo').addEventListener('click', async () => {
+    const added = await demo.addNeighborSpot();
+    if (!added) return;
+    const blocks = `${added.blocks} block${added.blocks === 1 ? '' : 's'} from your pin`;
+    window.toast(`${added.name} is leaving in a ${added.car}, ${blocks} — ${FIT_TEXT[added.fit]}` +
+      `${added.inRange ? '' : ', and further than you said you would walk'}.`);
   });
 
-  const grace = panel.querySelector('#demo-grace');
+  const autoplay = $('#demo-autoplay');
+  autoplay.checked = demo.autoplay();
+  autoplay.addEventListener('change', () => demo.setAutoplay(autoplay.checked));
+
+  const grace = $('#demo-grace');
   grace.value = demo.graceMinutes();
   grace.addEventListener('change', () => {
     demo.setGraceMinutes(grace.value);
@@ -1538,7 +4076,7 @@ boot();
       location.reload();
     }
   });
-  document.querySelector('.account-links').append(reset);
+  $('.account-links').append(reset);
 })();
 
 </script>

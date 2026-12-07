@@ -1,19 +1,21 @@
 'use strict';
 
+// Accounts, sign-in and profiles, exercised on the server's real store (real
+// cryptography, real clock). The matching rules are in matching.test.js.
+
 const test = require('node:test');
 const assert = require('node:assert');
-
-process.env.GRACE_PERIOD_MINUTES = '15';
 const store = require('../server/store');
 
 let counter = 0;
 
 // Signs a new user in and gives them a complete profile.
-function makeUser(name, { neighborhood = 'testville', make = 'Honda', model = 'Civic', color = '' } = {}) {
+function makeUser(name, { neighborhood = 'testville', make = 'Honda', model = 'Civic', color = '', pin = { x: 5, y: 5 } } = {}) {
   const email = `${name.toLowerCase()}-${counter++}@example.com`;
   const { code } = store.requestLoginCode(email);
   const { token, user } = store.verifyLoginCode(email, code);
   store.updateProfile(user, { name, neighborhood, vehicle: { make, model, color } });
+  store.updateArea(user, { pin, radiusBlocks: 4, anyDistance: false });
   return Object.assign(user, { token });
 }
 
@@ -28,11 +30,25 @@ test('a login code signs a new user up, then signs the same account in again', (
   assert.strictEqual(signup.isNew, true);
   assert.strictEqual(store.isProfileComplete(signup.user), false);
   assert.strictEqual(store.getUserByToken(signup.token), signup.user);
+  assert.strictEqual(signup.user.kudos, 0);
+  assert.strictEqual(signup.user.pro, false);
 
   const second = store.requestLoginCode('jess@example.com');
   const login = store.verifyLoginCode('JESS@example.com', second.code);
   assert.strictEqual(login.isNew, false);
   assert.strictEqual(login.user.id, signup.user.id, 'same account, not a duplicate');
+});
+
+test('codes and tokens are stored only as hashes', () => {
+  const { code } = store.requestLoginCode('hashed@example.com');
+  const { token } = store.verifyLoginCode('hashed@example.com', code);
+  const stored = JSON.stringify(store.state);
+  assert.ok(!stored.includes(token), 'the session token itself is not kept');
+
+  const pending = store.requestLoginCode('pending@example.com');
+  const entry = store.state.loginCodes['pending@example.com'];
+  assert.match(entry.hash, /^[0-9a-f]{64}$/, 'a pending code is kept as a keyed hash');
+  assert.ok(!Object.values(entry).includes(pending.code), 'never as the code itself');
 });
 
 test('codes are single-use, expire, and lock out after too many guesses', () => {
@@ -41,12 +57,12 @@ test('codes are single-use, expire, and lock out after too many guesses', () => 
   assert.throws(() => store.verifyLoginCode('single@example.com', a.code), /incorrect or has expired/);
 
   const b = store.requestLoginCode('expired@example.com');
-  store._loginCodes.get('expired@example.com').expiresAt = Date.now() - 1;
+  store.state.loginCodes['expired@example.com'].expiresAt = Date.now() - 1;
   assert.throws(() => store.verifyLoginCode('expired@example.com', b.code), /incorrect or has expired/);
 
   const c = store.requestLoginCode('guesser@example.com');
   const wrong = c.code === '000000' ? '111111' : '000000';
-  for (let i = 0; i < store.LOGIN_CODE_MAX_ATTEMPTS; i++) {
+  for (let i = 0; i < store.config.loginCodeMaxAttempts; i++) {
     assert.throws(() => store.verifyLoginCode('guesser@example.com', wrong), /incorrect or has expired/);
   }
   assert.throws(() => store.verifyLoginCode('guesser@example.com', c.code), /too many attempts/);
@@ -63,9 +79,9 @@ test('sign-in rejects bad emails and rapid re-requests', () => {
 
 test('code requests are capped per email per hour, bounding how fast codes can be guessed', () => {
   const email = 'capped@example.com';
-  for (let i = 0; i < store.LOGIN_CODE_MAX_PER_HOUR; i++) {
+  for (let i = 0; i < store.config.loginCodeMaxPerHour; i++) {
     store.requestLoginCode(email);
-    store._loginCodes.delete(email); // pretend the 30-second resend wait has passed
+    delete store.state.loginCodes[email]; // pretend the 30-second resend wait has passed
   }
   assert.throws(
     () => store.requestLoginCode(email),
@@ -103,137 +119,66 @@ test('profile stores the resolved vehicle and normalizes the neighborhood', () =
   );
 });
 
-test('an incomplete profile cannot announce or claim', () => {
-  const { code } = store.requestLoginCode('fresh@example.com');
-  const { user } = store.verifyLoginCode('fresh@example.com', code);
-  assert.throws(() => store.createAnnouncement(user, { mode: 'warming' }), (err) => err.code === 'PROFILE_INCOMPLETE');
+test('the profile is not complete until a parking pin is saved', () => {
+  const { code } = store.requestLoginCode('nopin@example.com');
+  const { user } = store.verifyLoginCode('nopin@example.com', code);
+  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 3 }), (err) => err.code === 'PROFILE_INCOMPLETE',
+    'the area belongs to a neighborhood, so the profile comes first');
+
+  store.updateProfile(user, { name: 'NoPin', neighborhood: 'pinville', vehicle: { make: 'Honda', model: 'Fit' } });
+  assert.strictEqual(store.isProfileComplete(user), false);
+  assert.throws(() => store.createAnnouncement(user, { mode: 'warming', pos: { x: 1, y: 1 } }), (err) => err.code === 'PROFILE_INCOMPLETE');
+  assert.throws(() => store.createRequest(user, {}), (err) => err.code === 'PROFILE_INCOMPLETE');
+
+  store.updateArea(user, { pin: { x: 3.4, y: 5.1 }, radiusBlocks: 3, anyDistance: true });
+  assert.deepStrictEqual(user.pin, { x: 3.4, y: 5 }, 'the pin snaps to a street');
+  assert.strictEqual(user.pinLabel, '6th St between Elm & Fir Ave');
+  assert.strictEqual(user.radiusBlocks, 3);
+  assert.strictEqual(user.anyDistance, true);
+  assert.strictEqual(store.isProfileComplete(user), true);
 });
 
-// ---------- announcements ----------
-
-test('warming announcement expires exactly at the grace period', () => {
-  const u = makeUser('Warmer', { neighborhood: 'hood-a' });
-  const before = Date.now();
-  const ann = store.createAnnouncement(u, { mode: 'warming', locationText: 'Elm & 3rd' });
-  const graceMs = 15 * 60 * 1000;
-  assert.strictEqual(ann.mode, 'warming');
-  assert.ok(ann.leavingAt >= before + graceMs && ann.leavingAt <= Date.now() + graceMs);
-  assert.strictEqual(ann.expiresAt, ann.leavingAt);
-  assert.strictEqual(ann.sizeClass, 'midsize', 'announcement carries the departing vehicle size');
-  assert.strictEqual(ann.vehicleLengthM, 4.67);
+test('the parking area validates its pin and radius', () => {
+  const user = makeUser('Area');
+  assert.throws(() => store.updateArea(user, { pin: null, radiusBlocks: 3 }), /pick a location/);
+  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 0 }), /radius must be/);
+  assert.throws(() => store.updateArea(user, { pin: { x: 1, y: 1 }, radiusBlocks: 99 }), /radius must be/);
+  assert.deepStrictEqual(user.pin, { x: 5, y: 5 }, 'a refused change leaves the saved area alone');
 });
 
-test('scheduled announcement rejects past and too-distant times', () => {
-  const u = makeUser('Scheduler', { neighborhood: 'hood-b' });
-  assert.throws(() => store.createAnnouncement(u, { mode: 'scheduled', leavingAt: Date.now() - 1000 }), /future/);
-  assert.throws(
-    () => store.createAnnouncement(u, { mode: 'scheduled', leavingAt: Date.now() + 999 * 60 * 60 * 1000 }),
-    /within/
-  );
-  const ann = store.createAnnouncement(u, { mode: 'scheduled', leavingAt: Date.now() + 30 * 60 * 1000 });
-  assert.ok(ann.expiresAt > ann.leavingAt, 'stays visible through grace window after stated time');
+test('moving to another neighborhood clears the pin, which belonged to the old map', () => {
+  const user = makeUser('Mover');
+  store.updateProfile(user, { name: 'Mover', neighborhood: 'elsewhere', vehicle: { make: 'Honda', model: 'Civic' } });
+  assert.strictEqual(user.pin, null);
+  assert.strictEqual(store.isProfileComplete(user), false);
+
+  const stayer = makeUser('Stayer');
+  store.updateProfile(stayer, { name: 'Stayer', neighborhood: 'testville', vehicle: { make: 'Honda', model: 'Fit' } });
+  assert.deepStrictEqual(stayer.pin, { x: 5, y: 5 }, 'changing only the vehicle keeps the pin');
 });
 
-test('feed is scoped to the neighborhood and sorted soonest-first', () => {
-  const a = makeUser('A', { neighborhood: 'hood-feed' });
-  const b = makeUser('B', { neighborhood: 'hood-feed' });
-  const outsider = makeUser('C', { neighborhood: 'other-hood' });
-  store.createAnnouncement(a, { mode: 'scheduled', leavingAt: Date.now() + 60 * 60 * 1000 });
-  store.createAnnouncement(b, { mode: 'warming' });
-  const elsewhere = store.createAnnouncement(outsider, { mode: 'warming' });
-
-  const feed = store.listAnnouncements('hood-feed');
-  assert.strictEqual(feed.length, 2);
-  assert.strictEqual(feed[0].ownerName, 'B', 'warming (sooner) sorts first');
-  assert.throws(() => store.claimAnnouncement(elsewhere.id, a), /not found/, "can't claim outside your neighborhood");
+test('Pro is a per-account switch', () => {
+  const user = makeUser('Pro');
+  assert.strictEqual(store.selfView(user).pro, false);
+  store.setPro(user, true);
+  assert.strictEqual(store.selfView(user).pro, true);
 });
 
-test('claim lifecycle: no self-claim, no double-claim, complete deletes', () => {
-  const owner = makeUser('Owner', { neighborhood: 'hood-claim' });
-  const claimer = makeUser('Claimer', { neighborhood: 'hood-claim' });
-  const rival = makeUser('Rival', { neighborhood: 'hood-claim' });
-  const ann = store.createAnnouncement(owner, { mode: 'warming' });
+// ---------- deletion ----------
 
-  assert.throws(() => store.claimAnnouncement(ann.id, owner), /own spot/);
-  assert.strictEqual(store.claimAnnouncement(ann.id, claimer).status, 'claimed');
-  assert.throws(() => store.claimAnnouncement(ann.id, rival), /already claimed/);
-
-  assert.throws(() => store.completeAnnouncement(ann.id, claimer.id), /only the announcer/);
-  store.completeAnnouncement(ann.id, owner.id);
-  assert.strictEqual(store.listAnnouncements('hood-claim').length, 0, 'deleted on completion');
-});
-
-// ---------- sizing ----------
-
-test('a spot can only be claimed by a vehicle that fits it', () => {
-  const hood = { neighborhood: 'hood-size' };
-  const fitOwner = makeUser('FitOwner', { ...hood, make: 'Honda', model: 'Fit' }); // 4.10 m
-  const truck = makeUser('Truck', { ...hood, make: 'Ford', model: 'F-150' }); // 5.89 m
-  const golf = makeUser('Golf', { ...hood, make: 'Volkswagen', model: 'Golf' }); // 4.28 m
-  const mini = makeUser('Mini', { ...hood, make: 'Mini', model: 'Cooper' }); // 3.86 m
-
-  const small = store.createAnnouncement(fitOwner, { mode: 'warming' });
-  assert.strictEqual(store.fitForUser(small, truck).fit, 'too-big');
-  assert.strictEqual(store.fitForUser(small, golf).fit, 'tight');
-  assert.strictEqual(store.fitForUser(small, mini).fit, 'fits');
-
-  assert.throws(
-    () => store.claimAnnouncement(small.id, truck),
-    (err) => err.status === 409 && err.code === 'TOO_SMALL' && /too small for your Ford F-150/.test(err.message)
-  );
-  assert.strictEqual(store.listAnnouncements('hood-size')[0].status, 'open', 'a refused claim changes nothing');
-  assert.strictEqual(store.claimAnnouncement(small.id, golf).status, 'claimed', 'a tight fit may still claim');
-
-  // The reverse direction always works: a small car fits a big car's spot.
-  const big = store.createAnnouncement(truck, { mode: 'warming' });
-  assert.strictEqual(store.claimAnnouncement(big.id, mini).status, 'claimed');
-});
-
-test('changing vehicle releases the spot you announced and the spot you claimed', () => {
-  const hood = { neighborhood: 'hood-change' };
-  const owner = makeUser('Owner2', hood);
-  const mover = makeUser('Mover', hood);
-  const theirs = store.createAnnouncement(owner, { mode: 'warming' });
-  store.claimAnnouncement(theirs.id, mover);
-  store.createAnnouncement(mover, { mode: 'warming' });
-  assert.strictEqual(store.listAnnouncements('hood-change').length, 2);
-
-  store.updateProfile(mover, { name: 'Mover', neighborhood: 'hood-change', vehicle: { make: 'Ford', model: 'F-150' } });
-
-  const feed = store.listAnnouncements('hood-change');
-  assert.strictEqual(feed.length, 1, "mover's own announcement is withdrawn");
-  assert.strictEqual(feed[0].status, 'open', "mover's claim is released");
-  assert.strictEqual(feed[0].claimedBy, null);
-});
-
-test('deleting an account removes the user, their session and their spots', () => {
+test('deleting an account removes the user, their session and what they had in play', () => {
   const user = makeUser('Leaver', { neighborhood: 'hood-delete' });
-  store.createAnnouncement(user, { mode: 'warming' });
+  store.createAnnouncement(user, { mode: 'warming', pos: { x: 2, y: 2 } });
+  assert.strictEqual(store.stateFor(user).spots.length, 1);
   store.deleteAccount(user);
 
   assert.strictEqual(store.getUserByToken(user.token), null);
-  assert.strictEqual(store.listAnnouncements('hood-delete').length, 0);
+  assert.ok(!JSON.stringify(store.state).includes(user.email), 'no trace of the email is left');
+  assert.ok(!Object.values(store.state.spots).some((s) => s.userId === user.id));
 
   // The email is free again and starts a brand-new account.
   const { code } = store.requestLoginCode(user.email);
   const again = store.verifyLoginCode(user.email, code);
   assert.strictEqual(again.isNew, true);
   assert.notStrictEqual(again.user.id, user.id);
-});
-
-// ---------- expiry ----------
-
-test("a new announcement replaces the user's previous one", () => {
-  const u = makeUser('Replacer', { neighborhood: 'hood-replace' });
-  store.createAnnouncement(u, { mode: 'warming' });
-  store.createAnnouncement(u, { mode: 'scheduled', leavingAt: Date.now() + 20 * 60 * 1000 });
-  assert.strictEqual(store.listAnnouncements('hood-replace').length, 1);
-});
-
-test('sweeper hard-deletes expired announcements', () => {
-  const u = makeUser('Expirer', { neighborhood: 'hood-expire' });
-  const ann = store.createAnnouncement(u, { mode: 'warming' });
-  ann.expiresAt = Date.now() - 1; // simulate the grace period elapsing
-  store.sweep();
-  assert.strictEqual(store.listAnnouncements('hood-expire').length, 0);
 });

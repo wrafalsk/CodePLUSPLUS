@@ -1,25 +1,31 @@
-// In-browser stand-in for server/server.js + server/store.js, used only by the
-// standalone demo. It answers the app's /api/ requests from localStorage so
-// the real UI (public/app.js) runs unchanged from a single file, with no
-// server. Sizing comes from the real server/vehicles.js, inlined as
-// window.SpotVehicles.
+// The standalone demo's stand-in for the server.
 //
-// Demo shortcuts that the real server does NOT take: accounts and codes sit in
-// plain localStorage, and the sign-in code is handed straight to the page
-// because a file can't send email.
+// It runs the real rules (server/core.js) and the real API (server/api.js) —
+// both are inlined into the page as window.SpotSwapModules — against data kept
+// in this browser's localStorage, and answers the app's fetch() calls with
+// them. So the demo behaves exactly like the server version, minus the network.
+//
+// Demo shortcuts the real server does NOT take: sign-in codes are handed
+// straight to the page (a file can't send email), and nothing is hashed,
+// because the data never leaves this browser's own storage.
+//
+// It also plays the part of the neighbors: made-up drivers who announce spots
+// and take yours, so that every screen can be reached by one person in one tab.
 (function () {
   'use strict';
 
-  const V = window.SpotVehicles;
-  const DB_KEY = 'spotswap.demo.db';
+  const { core: coreModule, api: apiModule, vehicles, grid } = window.SpotSwapModules;
+
+  const DB_KEY = 'spotswap.demo.v3';
   const GRACE_KEY = 'spotswap.demo.grace';
-  const SCHEDULED_TTL_MINUTES = 240;
+  const AUTOPLAY_KEY = 'spotswap.demo.autoplay';
+  const TOKEN_KEY = 'spotswap.token';
 
   // Each tab keeps its own session, so each tab can be a different neighbor,
-  // while the "server" data below is shared by every tab.
+  // while the "server" data is shared by every tab.
   window.SPOTSWAP_SESSION_STORAGE = window.sessionStorage;
 
-  // ---------- change notifications (replaces the SSE stream) ----------
+  // ---------- change notifications (in place of the live stream) ----------
 
   const listeners = new Set();
   const fire = () => listeners.forEach((fn) => fn());
@@ -28,263 +34,68 @@
   window.addEventListener('storage', (e) => {
     if (e.key === DB_KEY) fire();
   });
-  function notify() {
-    if (channel) channel.postMessage('change');
-    fire();
-  }
 
-  // ---------- storage ----------
+  // ---------- the rules, on browser storage ----------
 
   const uid = () => Math.random().toString(36).slice(2, 12);
-
-  function save(db) {
-    localStorage.setItem(DB_KEY, JSON.stringify(db));
-  }
-
-  function load() {
-    let db = null;
-    try {
-      db = JSON.parse(localStorage.getItem(DB_KEY));
-    } catch {
-      /* start fresh */
-    }
-    if (!db || !db.users) db = { users: {}, sessions: {}, codes: {}, spots: [] };
-    const now = Date.now();
-    const live = db.spots.filter((s) => s.expiresAt > now); // TTL sweep on read
-    if (live.length !== db.spots.length) {
-      db.spots = live;
-      save(db);
-    }
-    return db;
-  }
 
   function graceMinutes() {
     const n = Number(localStorage.getItem(GRACE_KEY));
     return n >= 1 && n <= 60 ? n : 15;
   }
 
-  function fail(status, message, code) {
-    return Object.assign(new Error(message), { status, code });
+  let changed = false;
+  const core = coreModule.createCore(
+    {
+      now: () => Date.now(),
+      randomId: uid,
+      randomToken: () => uid() + uid() + uid(),
+      randomCode: () => String(Math.floor(Math.random() * 1000000)).padStart(6, '0'),
+      hash: (value) => String(value),
+      safeEqual: (a, b) => a === b,
+      log: () => {},
+      onChange: () => { changed = true; },
+    },
+    { gracePeriodMinutes: graceMinutes(), loginCodeResendSeconds: 0, loginCodeMaxPerHour: 1000 }
+  );
+
+  const api = apiModule.createApi(core, { sendLoginCode: async () => {}, showLoginCodes: true });
+
+  function load() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(DB_KEY));
+      if (saved && saved.users && saved.requests) return saved;
+    } catch {
+      /* start fresh */
+    }
+    return coreModule.emptyState();
   }
 
-  function normalizeEmail(email) {
-    const value = String(email || '').trim().toLowerCase();
-    if (value.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
-      throw fail(400, 'enter a valid email address');
-    }
-    return value;
-  }
-
-  function normalizeNeighborhood(n) {
-    return String(n || '').toLowerCase().trim().replace(/\s+/g, '-').slice(0, 60);
-  }
-
-  const profileComplete = (u) => !!(u.name && u.neighborhood && u.vehicle);
-
-  function selfView(u) {
-    return { id: u.id, email: u.email, name: u.name, neighborhood: u.neighborhood, vehicle: u.vehicle, profileComplete: profileComplete(u) };
-  }
-
-  function spotView(s, viewer) {
-    const mine = s.userId === viewer.id;
-    const fit = mine || !viewer.vehicle ? null : V.fitFor(s.vehicleLengthM, viewer.vehicle.lengthM);
-    return {
-      id: s.id, car: s.car, sizeClass: s.sizeClass, vehicleLengthM: s.vehicleLengthM,
-      ownerName: s.ownerName, locationText: s.locationText, mode: s.mode,
-      leavingAt: s.leavingAt, expiresAt: s.expiresAt, status: s.status, claimerName: s.claimerName,
-      isMine: mine, claimedByMe: s.claimedBy === viewer.id,
-      fit: fit ? fit.fit : null, extraM: fit ? fit.extraM : null,
-    };
-  }
-
-  function releaseUserState(db, userId) {
-    db.spots = db.spots.filter((s) => s.userId !== userId);
-    for (const s of db.spots) {
-      if (s.claimedBy === userId) {
-        s.claimedBy = null;
-        s.claimerName = null;
-        s.status = 'open';
-      }
-    }
-  }
-
-  function buildSpot(owner, { mode, leavingAt, locationText }) {
-    const now = Date.now();
-    const grace = graceMinutes() * 60000;
-    let leaving, expires;
-    if (mode === 'warming') {
-      leaving = now + grace;
-      expires = leaving;
-    } else {
-      leaving = Number(leavingAt);
-      if (!Number.isFinite(leaving) || leaving <= now) throw fail(400, 'leavingAt must be a future timestamp');
-      if (leaving - now > SCHEDULED_TTL_MINUTES * 60000) throw fail(400, `leavingAt must be within ${SCHEDULED_TTL_MINUTES} minutes`);
-      expires = leaving + grace;
-    }
-    return {
-      id: uid(), userId: owner.id, bot: !!owner.bot, neighborhood: owner.neighborhood,
-      car: owner.vehicle.label, vehicleLengthM: owner.vehicle.lengthM, sizeClass: owner.vehicle.sizeClass,
-      ownerName: owner.name, locationText: String(locationText || '').slice(0, 100),
-      mode: mode === 'warming' ? 'warming' : 'scheduled',
-      leavingAt: leaving, expiresAt: expires, createdAt: now,
-      claimedBy: null, claimerName: null, status: 'open',
-    };
-  }
-
-  // ---------- the API ----------
-
-  function handle(method, path, query, body, token) {
-    const db = load();
-    const route = `${method} ${path}`;
-    const me = db.users[db.sessions[token]] || null;
-    const requireUser = () => {
-      if (!me) throw fail(401, 'sign in required');
-      return me;
-    };
-    const requireProfile = () => {
-      if (!profileComplete(requireUser())) throw fail(409, 'finish setting up your profile first', 'PROFILE_INCOMPLETE');
-      return me;
-    };
-
-    if (route === 'GET /api/config') {
-      return { gracePeriodMinutes: graceMinutes(), spotMarginM: V.SPOT_MARGIN_M, sizeClasses: V.SIZE_CLASSES };
-    }
-    if (route === 'GET /api/vehicles') return { vehicles: V.listVehicles() };
-    if (route === 'GET /api/vehicles/lookup') {
-      return { match: V.lookupVehicle(query.get('make'), query.get('model')) };
-    }
-
-    if (route === 'POST /api/auth/request') {
-      const email = normalizeEmail(body.email);
-      const code = String(Math.floor(Math.random() * 1000000)).padStart(6, '0');
-      db.codes[email] = { code, expiresAt: Date.now() + 10 * 60000 };
-      save(db);
-      return { ok: true, devCode: code };
-    }
-
-    if (route === 'POST /api/auth/verify') {
-      const email = normalizeEmail(body.email);
-      const entry = db.codes[email];
-      if (!entry || entry.expiresAt <= Date.now() || entry.code !== String(body.code || '').trim()) {
-        throw fail(401, 'that code is incorrect or has expired');
-      }
-      delete db.codes[email];
-      let user = Object.values(db.users).find((u) => u.email === email);
-      if (!user) {
-        user = { id: uid(), email, name: '', neighborhood: '', vehicle: null };
-        db.users[user.id] = user;
-      }
-      const newToken = uid() + uid();
-      db.sessions[newToken] = user.id;
-      save(db);
-      return { token: newToken, user: selfView(user) };
-    }
-
-    if (route === 'POST /api/auth/logout') {
-      delete db.sessions[token];
-      save(db);
-      return { ok: true };
-    }
-
-    if (route === 'GET /api/me') return { user: selfView(requireUser()) };
-
-    if (route === 'PUT /api/me') {
-      requireUser();
-      const name = String(body.name || '').trim().slice(0, 40);
-      const neighborhood = normalizeNeighborhood(body.neighborhood);
-      if (!name) throw fail(400, 'display name is required');
-      if (!neighborhood) throw fail(400, 'neighborhood is required');
-      const vehicle = V.resolveVehicle(body.vehicle || {});
-      releaseUserState(db, me.id);
-      Object.assign(me, { name, neighborhood, vehicle });
-      save(db);
-      notify();
-      return { user: selfView(me) };
-    }
-
-    if (route === 'DELETE /api/me') {
-      requireUser();
-      releaseUserState(db, me.id);
-      for (const [key, userId] of Object.entries(db.sessions)) {
-        if (userId === me.id) delete db.sessions[key];
-      }
-      delete db.users[me.id];
-      save(db);
-      notify();
-      return { ok: true };
-    }
-
-    if (route === 'POST /api/stream-ticket') {
-      requireUser();
-      return { ticket: 'demo' };
-    }
-
-    if (route === 'GET /api/spots') {
-      requireUser();
-      const spots = db.spots
-        .filter((s) => s.neighborhood === me.neighborhood)
-        .sort((a, b) => a.leavingAt - b.leavingAt)
-        .map((s) => spotView(s, me));
-      return { neighborhood: me.neighborhood, spots };
-    }
-
-    if (route === 'POST /api/spots') {
-      requireProfile();
-      const spot = buildSpot(me, body);
-      db.spots = db.spots.filter((s) => s.userId !== me.id); // one active per user
-      db.spots.push(spot);
-      save(db);
-      notify();
-      return { status: 201, spot: spotView(spot, me) };
-    }
-
-    const action = path.match(/^\/api\/spots\/([\w-]+)\/(claim|complete|cancel)$/);
-    if (method === 'POST' && action) {
-      requireUser();
-      const [, spotId, verb] = action;
-      const spot = db.spots.find((s) => s.id === spotId);
-
-      if (verb === 'claim') {
-        requireProfile();
-        if (!spot || spot.neighborhood !== me.neighborhood) throw fail(404, 'announcement not found');
-        if (spot.userId === me.id) throw fail(400, "you can't claim your own spot");
-        if (spot.claimedBy && spot.claimedBy !== me.id) throw fail(409, 'spot already claimed');
-        if (V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit === 'too-big') {
-          throw fail(409, `this spot is too small for your ${me.vehicle.make} ${me.vehicle.model}`, 'TOO_SMALL');
+  // Every piece of work runs the same way: load the shared data, act, save,
+  // and tell every open tab if something changed. Work is queued so that two
+  // calls from this tab can never overwrite each other.
+  let queue = Promise.resolve();
+  function transact(work, { alwaysSave = true } = {}) {
+    const run = queue.then(async () => {
+      core.state = load();
+      changed = false;
+      let result;
+      try {
+        result = await work();
+        return result;
+      } finally {
+        if (alwaysSave || changed || result === true) localStorage.setItem(DB_KEY, JSON.stringify(core.state));
+        if (changed) {
+          if (channel) channel.postMessage('change');
+          fire();
         }
-        spot.claimedBy = me.id;
-        spot.claimerName = me.name;
-        spot.status = 'claimed';
-        save(db);
-        notify();
-        if (spot.bot) scheduleBotDeparture(spot.id);
-        return { spot: spotView(spot, me) };
       }
-
-      if (spot && spot.userId !== me.id) throw fail(403, 'only the announcer can do that');
-      if (!spot && verb === 'complete') throw fail(404, 'announcement not found');
-      db.spots = db.spots.filter((s) => s.id !== spotId);
-      save(db);
-      notify();
-      return { ok: true };
-    }
-
-    throw fail(404, 'not found');
+    });
+    queue = run.catch(() => {});
+    return run;
   }
 
-  // A demo neighbor "pulls out" a few seconds after you claim their spot.
-  function scheduleBotDeparture(spotId) {
-    setTimeout(() => {
-      const db = load();
-      if (!db.spots.some((s) => s.id === spotId)) return;
-      db.spots = db.spots.filter((s) => s.id !== spotId);
-      save(db);
-      notify();
-      if (typeof window.toast === 'function') window.toast('The demo neighbor pulled out — the spot is yours! 🎉');
-    }, 6000);
-  }
-
-  // ---------- wire it in place of the network ----------
+  // ---------- in place of the network ----------
 
   const realFetch = window.fetch ? window.fetch.bind(window) : null;
   window.fetch = async function (input, init = {}) {
@@ -292,22 +103,22 @@
     if (!url.pathname.startsWith('/api/')) return realFetch(input, init);
 
     const auth = (init.headers && init.headers.Authorization) || '';
-    const token = auth.startsWith('Bearer ') ? auth.slice(7) : '';
-    let status = 200;
-    let payload;
+    const method = (init.method || 'GET').toUpperCase();
+    let result;
     try {
-      const body = init.body ? JSON.parse(init.body) : {};
-      payload = handle((init.method || 'GET').toUpperCase(), url.pathname, url.searchParams, body, token);
-      if (payload.status) {
-        status = payload.status;
-        delete payload.status;
-      }
+      result = await transact(() => api({
+        method,
+        path: url.pathname,
+        query: url.searchParams,
+        body: init.body ? JSON.parse(init.body) : {},
+        token: auth.startsWith('Bearer ') ? auth.slice(7) : '',
+      }), { alwaysSave: method !== 'GET' });
     } catch (err) {
-      status = err.status || 500;
-      payload = { error: err.message, ...(err.code ? { code: err.code } : {}) };
+      console.error(err);
+      result = { status: 500, body: { error: 'something went wrong' } };
     }
-    return new Response(JSON.stringify(payload), {
-      status,
+    return new Response(JSON.stringify(result.body), {
+      status: result.status,
       headers: { 'Content-Type': 'application/json' },
     });
   };
@@ -323,15 +134,147 @@
     this.onerror = null;
   };
 
-  // ---------- extras for the demo controls ----------
+  // The server sweeps on a timer; so does the demo.
+  setInterval(() => transact(() => core.sweep(), { alwaysSave: false }), 3000);
+
+  // ---------- the neighbors ----------
 
   const pick = (list) => list[Math.floor(Math.random() * list.length)];
-  const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor'];
+  const NAMES = ['Carlos', 'Maya', 'Hank', 'Wendy', 'Pat', 'Carol', 'Dev', 'Noor', 'Ines', 'Theo'];
   const COLORS = ['Silver', 'Red', 'White', 'Green', 'Black', 'Grey', 'Blue'];
-  const LOCATIONS = [
-    'Elm St between 3rd & 4th', 'Oak Ave near the bakery', 'Maple & 7th, by the hydrant',
-    '2nd St across from the park', 'Pine St mid-block',
-  ];
+  const NOTES = ['', '', '', 'by the hydrant', 'outside the bakery', 'under the big maple', 'near the bus stop'];
+  const MINUTE = 60 * 1000;
+
+  const autoplay = () => localStorage.getItem(AUTOPLAY_KEY) !== '0';
+  const signedIn = () => core.getUserByToken(sessionStorage.getItem(TOKEN_KEY));
+  const isBot = (userId) => !!(core.state.users[userId] && core.state.users[userId].bot);
+
+  function addBot(model, near) {
+    const bot = {
+      id: `bot-${uid()}`,
+      bot: true,
+      email: '',
+      name: pick(NAMES),
+      neighborhood: near.neighborhood,
+      vehicle: vehicles.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
+      pin: near.pos,
+      pinLabel: grid.labelFor(near.pos),
+      radiusBlocks: 4,
+      anyDistance: true,
+      pro: true,
+      kudos: Math.floor(Math.random() * 40),
+      notice: null,
+      createdAt: Date.now(),
+    };
+    core.state.users[bot.id] = bot;
+    return bot;
+  }
+
+  // A street location `min` to `max` blocks' walk from `center`.
+  function placeNear(center, min, max) {
+    for (let tries = 0; tries < 40; tries++) {
+      const distance = min + Math.random() * (max - min);
+      const share = Math.random();
+      const pos = grid.snapToStreet({
+        x: center.x + (Math.random() < 0.5 ? -1 : 1) * distance * share,
+        y: center.y + (Math.random() < 0.5 ? -1 : 1) * distance * (1 - share),
+      });
+      const actual = grid.blocksBetween(center, pos);
+      if (actual >= min && actual <= max) return pos;
+    }
+    return grid.snapToStreet(center);
+  }
+
+  // A neighbor announces a spot. With `request`, it is one that request can
+  // take: big enough, close enough, and leaving at the right time.
+  function botAnnounces(me, request) {
+    const catalog = vehicles.listVehicles();
+    let model, pos, leavingAt;
+    if (request) {
+      model = pick(catalog.filter((v) => v.lengthM >= me.vehicle.lengthM));
+      const reach = request.radiusBlocks === null ? 4 : Math.min(4, request.radiusBlocks);
+      pos = placeNear(request.center, Math.min(1, reach), reach);
+      leavingAt = Math.max(request.arriveAt, Date.now()) + 4 * MINUTE;
+    } else {
+      model = pick(catalog);
+      pos = grid.snapToStreet({ x: Math.random() * grid.SIZE, y: Math.random() * grid.SIZE });
+      leavingAt = Date.now() + (5 + Math.floor(Math.random() * 25)) * MINUTE;
+    }
+    const bot = addBot(model, { neighborhood: me.neighborhood, pos });
+    // "Warming up" always means leaving one grace period from now. Use it when
+    // that suits the request's arrival time; otherwise leave at a set time.
+    let warming = Math.random() < 0.6;
+    if (request) {
+      const waitMinutes = (Date.now() + core.config.gracePeriodMinutes * MINUTE - Math.max(request.arriveAt, Date.now())) / MINUTE;
+      warming = waitMinutes <= core.config.maxWaitMinutes - 1 && waitMinutes >= 1 - core.config.maxHoldMinutes;
+    }
+    const spot = core.createAnnouncement(bot, warming
+      ? { mode: 'warming', pos, note: pick(NOTES) }
+      : { mode: 'scheduled', leavingAt, pos, note: pick(NOTES) });
+    return { bot, spot };
+  }
+
+  // A neighbor whose car fits takes the spot you announced.
+  function botTakes(spot) {
+    const fits = vehicles.listVehicles().filter((v) => v.lengthM <= spot.vehicleLengthM);
+    const bot = addBot(pick(fits), { neighborhood: spot.neighborhood, pos: placeNear(spot.pos, 1, 3) });
+    core.claimAnnouncement(bot, spot.id);
+    return bot;
+  }
+
+  // Neighbors who are no longer part of anything are removed, and one who
+  // lost a spot gives up rather than queue-jumping real people.
+  // Returns true if it removed anything.
+  function tidyBots() {
+    let removed = false;
+    for (const request of Object.values(core.state.requests)) {
+      if (isBot(request.userId) && request.status !== 'matched') {
+        core.cancelRequest(core.state.users[request.userId]);
+        removed = true;
+      }
+    }
+    const busy = new Set();
+    for (const spot of Object.values(core.state.spots)) busy.add(spot.userId);
+    for (const request of Object.values(core.state.requests)) busy.add(request.userId);
+    for (const user of Object.values(core.state.users)) {
+      if (user.bot && !busy.has(user.id)) {
+        delete core.state.users[user.id];
+        removed = true;
+      }
+    }
+    return removed;
+  }
+
+  // "Autoplay": when you are waiting for something, a neighbor shows up a few
+  // seconds later. Each tab only ever acts for its own signed-in person.
+  const waiting = { request: null, spot: null };
+  function watch(slot, key) {
+    if (!waiting[slot] || waiting[slot].key !== key) waiting[slot] = { key, since: Date.now(), done: false };
+    return waiting[slot];
+  }
+
+  setInterval(() => transact(() => {
+    const tidied = tidyBots();
+    const me = signedIn();
+    if (!me || !core.isProfileComplete(me) || !autoplay()) return tidied;
+
+    const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+    const looking = watch('request', request ? `${request.id}:${request.status}:${request.spotId}` : 'none');
+    if (request && request.status === 'searching' && !looking.done && Date.now() - looking.since > 4500) {
+      looking.done = true;
+      botAnnounces(me, request);
+    }
+
+    const spot = Object.values(core.state.spots).find((s) => s.userId === me.id);
+    const offering = watch('spot', spot ? `${spot.id}:${spot.status}` : 'none');
+    if (spot && spot.status === 'open' && !offering.done && Date.now() - offering.since > 5000) {
+      offering.done = true;
+      botTakes(spot);
+    }
+    return tidied; // true makes the tidy-up get saved even if nobody needs telling
+  }, { alwaysSave: false }), 1000);
+
+  // ---------- for the demo's own controls ----------
 
   window.SpotSwapDemo = {
     graceMinutes,
@@ -340,31 +283,64 @@
       localStorage.setItem(GRACE_KEY, String(n));
       return n;
     },
-    // Adds an announcement from a made-up neighbor with a random catalog
-    // vehicle, in the signed-in user's neighborhood.
-    addNeighbor() {
-      const db = load();
-      const me = db.users[db.sessions[sessionStorage.getItem('spotswap.token')]];
-      if (!me || !profileComplete(me)) return null;
-      const model = pick(V.listVehicles());
-      const bot = {
-        id: `bot-${uid()}`, bot: true, name: pick(NAMES), neighborhood: me.neighborhood,
-        vehicle: V.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
-      };
-      const warming = Math.random() < 0.6;
-      const spot = buildSpot(bot, {
-        mode: warming ? 'warming' : 'scheduled',
-        leavingAt: Date.now() + (5 + Math.floor(Math.random() * 25)) * 60000,
-        locationText: pick(LOCATIONS),
-      });
-      db.spots.push(spot);
-      save(db);
-      notify();
-      return { name: bot.name, car: bot.vehicle.label, fit: V.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit };
+    autoplay,
+    setAutoplay(on) {
+      localStorage.setItem(AUTOPLAY_KEY, on ? '1' : '0');
     },
+    onChange(fn) {
+      listeners.add(fn);
+    },
+
+    // What the demo controls need to know about the person in this tab.
+    status() {
+      return transact(() => {
+        const me = signedIn();
+        if (!me) return { signedIn: false };
+        const request = Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
+        return {
+          signedIn: true,
+          ready: core.isProfileComplete(me),
+          matchedWithNeighbor: !!(spot && isBot(spot.userId)),
+          leaverName: spot ? spot.ownerName : null,
+        };
+      }, { alwaysSave: false });
+    },
+
+    // A neighbor announces a spot somewhere in the neighborhood, in any size
+    // of car — so some will be too small or too far for you.
+    addNeighborSpot() {
+      return transact(() => {
+        const me = signedIn();
+        if (!me || !core.isProfileComplete(me)) return null;
+        const { bot, spot } = botAnnounces(me, null);
+        return {
+          name: bot.name,
+          car: bot.vehicle.label,
+          fit: vehicles.fitFor(spot.vehicleLengthM, me.vehicle.lengthM).fit,
+          blocks: grid.blocksBetween(me.pin, spot.pos),
+          inRange: me.anyDistance || grid.blocksBetween(me.pin, spot.pos) <= me.radiusBlocks,
+        };
+      });
+    },
+
+    // The edge case, from the taker's side: the neighbor you were matched
+    // with reports that a driver who isn't on the app took their spot.
+    neighborLosesSpot() {
+      return transact(() => {
+        const me = signedIn();
+        const request = me && Object.values(core.state.requests).find((r) => r.userId === me.id);
+        const spot = request && request.spotId ? core.state.spots[request.spotId] : null;
+        if (!spot || !isBot(spot.userId)) return false;
+        core.reportLost(core.state.users[spot.userId], spot.id, 'non-app');
+        return true;
+      });
+    },
+
     reset() {
       localStorage.removeItem(DB_KEY);
       localStorage.removeItem(GRACE_KEY);
+      localStorage.removeItem(AUTOPLAY_KEY);
       sessionStorage.clear();
     },
   };

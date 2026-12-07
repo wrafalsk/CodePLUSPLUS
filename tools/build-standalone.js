@@ -1,8 +1,9 @@
 'use strict';
 
-// Builds spotswap-standalone.html: the real app (public/) plus the real
-// sizing rules (server/vehicles.js), with an in-browser stand-in for the
-// server, all inlined into one file that runs from file:// with no install.
+// Builds spotswap-standalone.html: the real app (public/) and the real rules
+// and API (server/core.js, api.js, grid.js, vehicles.js), with browser storage
+// standing in for the server, all inlined into one file that runs from
+// file:// with no install.
 //
 //   node tools/build-standalone.js      (or: npm run build:standalone)
 //
@@ -15,6 +16,9 @@ const ROOT = path.join(__dirname, '..');
 const OUTPUT = path.join(ROOT, 'spotswap-standalone.html');
 const read = (file) => fs.readFileSync(path.join(ROOT, file), 'utf8');
 
+// Server files that are plain JavaScript with no Node APIs, in dependency order.
+const SHARED_MODULES = ['vehicles', 'grid', 'core', 'api'];
+
 function script(source) {
   // A literal "</script" inside inlined code would end the tag early.
   return `<script>\n${source.replace(/<\/script/gi, '<\\/script')}\n</script>`;
@@ -26,16 +30,30 @@ function replaceOnce(html, needle, replacement) {
   return html.replace(needle, () => replacement);
 }
 
-function build() {
-  // vehicles.js is CommonJS; give it the two globals it expects.
-  const vehicles =
-    'window.SpotVehicles = (function () {\n' +
-    'const module = { exports: {} };\n' +
-    'const process = { env: {} };\n' +
-    `${read('server/vehicles.js')}\n` +
-    'return module.exports;\n' +
-    '})();';
+// Wraps the CommonJS files so they can require() each other in a browser,
+// and exposes them as window.SpotSwapModules.
+function sharedModules() {
+  const definitions = SHARED_MODULES.map((name) =>
+    `'${name}': function (module, exports, require, process) {\n${read(`server/${name}.js`)}\n}`);
+  return [
+    'window.SpotSwapModules = (function () {',
+    `const definitions = {\n${definitions.join(',\n')}\n};`,
+    'const loaded = {};',
+    'function require(file) {',
+    "  const name = file.replace(/^\\.\\//, '').replace(/\\.js$/, '');",
+    "  if (!definitions[name]) throw new Error('standalone build has no module ' + file);",
+    '  if (!loaded[name]) {',
+    '    loaded[name] = { exports: {} };',
+    '    definitions[name](loaded[name], loaded[name].exports, require, { env: {} });',
+    '  }',
+    '  return loaded[name].exports;',
+    '}',
+    `return { ${SHARED_MODULES.map((name) => `${name}: require('./${name}')`).join(', ')} };`,
+    '})();',
+  ].join('\n');
+}
 
+function build() {
   let html = read('public/index.html');
   html = replaceOnce(html, '<title>SpotSwap</title>', '<title>SpotSwap — standalone demo</title>');
   html = replaceOnce(html, '  <link rel="manifest" href="/manifest.webmanifest">\n', '');
@@ -43,10 +61,17 @@ function build() {
   html = replaceOnce(html, '<link rel="stylesheet" href="/styles.css">', `<style>\n${read('public/styles.css')}</style>`);
   html = replaceOnce(
     html,
+    '<script src="/gridmap.js"></script>',
+    [
+      script(sharedModules()),
+      script(read('standalone/backend-shim.js')),
+      script(read('public/gridmap.js')),
+    ].join('\n')
+  );
+  html = replaceOnce(
+    html,
     '<script src="/app.js"></script>',
     [
-      script(vehicles),
-      script(read('standalone/backend-shim.js')),
       script(read('public/app.js')),
       script(read('standalone/demo-addon.js')),
     ].join('\n')

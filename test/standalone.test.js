@@ -17,5 +17,15 @@ test('the standalone file is self-contained', () => {
   const html = build();
   assert.ok(!/<script[^>]+src=/.test(html), 'no external scripts');
   assert.ok(!/<link[^>]+href=/.test(html), 'no external stylesheets, icons or manifests');
-  assert.ok(html.includes('window.SpotVehicles'), 'sizing rules are inlined');
+  for (const piece of ['window.SpotSwapModules', 'function createCore', 'function createApi', 'class GridMap']) {
+    assert.ok(html.includes(piece), `${piece} is inlined`);
+  }
+});
+
+test('the standalone file runs the same rules files as the server, unmodified', () => {
+  const html = build();
+  for (const file of ['core', 'api', 'grid', 'vehicles']) {
+    const source = fs.readFileSync(require.resolve(`../server/${file}.js`), 'utf8');
+    assert.ok(html.includes(source), `server/${file}.js is included verbatim`);
+  }
 });

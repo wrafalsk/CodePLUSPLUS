@@ -2,8 +2,8 @@
 
 // Minimal service worker: cache the app shell so the UI loads instantly,
 // but never cache /api/ — matching data must always be live.
-const CACHE = 'spotswap-shell-v2';
-const SHELL = ['/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg'];
+const CACHE = 'spotswap-shell-v3';
+const SHELL = ['/', '/styles.css', '/gridmap.js', '/app.js', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));

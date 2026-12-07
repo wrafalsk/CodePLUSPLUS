@@ -38,7 +38,7 @@
     </form>
   </section>
 
-  <!-- Profile & vehicle -->
+  <!-- Step 1 of setup: profile & vehicle -->
   <section id="view-profile" hidden>
     <h2 id="profile-title">Set up your profile</h2>
     <p class="muted">Your vehicle's size decides which spots you're matched with — a spot only fits you if the car leaving it is about as long as yours.</p>
@@ -71,43 +71,56 @@
         </div>
       </fieldset>
 
-      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or claimed, because those were matched to your current details.</p>
+      <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or been matched with, because those were based on your current details.</p>
       <button type="submit" class="primary">Save</button>
       <button type="button" id="btn-profile-cancel" class="link" hidden>Cancel</button>
     </form>
   </section>
 
-  <!-- Main app -->
-  <section id="view-app" hidden>
-    <div id="my-spot-card" class="card mine" hidden></div>
+  <!-- Step 2 of setup: where you want to park, and how far you'll walk -->
+  <section id="view-area" hidden>
+    <h2>Where do you want to park?</h2>
+    <p class="muted">Drop a pin where you'd like to end up — home, for most people. You'll only be lined up with spots within walking distance of it.</p>
+    <canvas id="area-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to move your pin."></canvas>
+    <p class="muted small">A simplified sketch of the neighborhood, not a street map.</p>
+    <p id="area-where" class="where" aria-live="polite"></p>
+    <form id="area-form">
+      <label>How far will you walk?
+        <input type="range" name="radius" min="1" max="10" step="1" value="4">
+      </label>
+      <p id="area-radius-text" class="muted small"></p>
+      <label class="check">
+        <input type="checkbox" name="anyDistance">
+        <span>I don't mind walking — show me spots anywhere in the neighborhood</span>
+      </label>
+      <button type="submit" class="primary">Save</button>
+      <button type="button" id="btn-area-cancel" class="link" hidden>Cancel</button>
+    </form>
+  </section>
 
-    <div id="announce-panel">
-      <h2>Leaving your spot?</h2>
-      <div class="announce-buttons">
-        <button id="btn-warming" class="primary big">🔥 Warming up now</button>
-        <button id="btn-schedule" class="big">🕐 Pick a leaving time</button>
-      </div>
-      <form id="schedule-form" hidden>
-        <label>Leaving at
-          <input type="time" name="time" required>
-        </label>
-        <label>Where's the spot? (block-level, please)
-          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-        </label>
-        <button type="submit" class="primary">Announce</button>
-      </form>
-      <form id="warming-form" hidden>
-        <label>Where's the spot? (block-level, please)
-          <input name="locationText" maxlength="100" placeholder="e.g. Elm St between 3rd & 4th">
-        </label>
-        <button type="submit" class="primary">Start countdown</button>
-      </form>
+  <!-- Home -->
+  <section id="view-app" hidden>
+    <div id="notice" class="notice" hidden></div>
+    <div id="my-request-card" hidden></div>
+    <div id="my-spot-card" hidden></div>
+
+    <div class="cta">
+      <button id="btn-request" class="primary big">🅿️ Find me a spot</button>
+      <button id="btn-announce" class="big">🚗 I'm leaving my spot</button>
     </div>
 
     <h2>Spots opening near you</h2>
+    <div class="area-bar">
+      <span id="area-summary"></span>
+      <button id="btn-edit-area" class="link">Change</button>
+    </div>
+    <label class="check">
+      <input type="checkbox" id="any-distance">
+      <span>I don't mind walking</span>
+    </label>
     <label class="check">
       <input type="checkbox" id="hide-too-small" checked>
-      Hide spots too small for my car
+      <span>Hide spots too small for my car</span>
     </label>
     <div id="spot-list" class="spot-list">
       <p class="muted">Loading…</p>
@@ -117,11 +130,112 @@
 
     <div class="account-links">
       <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
+      <button id="btn-pro" class="link"></button>
       <button id="btn-logout" class="link">Sign out</button>
       <button id="btn-delete" class="link danger">Delete account</button>
     </div>
   </section>
 
+  <!-- Leaving a spot -->
+  <section id="view-announce" hidden>
+    <button type="button" class="link back" data-back>‹ Back</button>
+    <h2>I'm leaving my spot</h2>
+    <form id="announce-form">
+      <fieldset>
+        <legend>When?</legend>
+        <label class="check">
+          <input type="radio" name="mode" value="warming" checked>
+          <span id="warming-label"></span>
+        </label>
+        <label class="check">
+          <input type="radio" name="mode" value="scheduled">
+          <span>🕐 At a set time</span>
+        </label>
+        <label id="announce-time" hidden>Leaving at
+          <input type="time" name="time">
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Where is your car?</legend>
+        <canvas id="announce-map" class="map pickable" tabindex="0" role="application" aria-label="Neighborhood map. Tap it, or use the arrow keys, to mark where your car is."></canvas>
+        <p id="announce-where" class="where" aria-live="polite"></p>
+        <label>Anything that helps find it (optional)
+          <input name="note" maxlength="80" placeholder="e.g. by the hydrant" autocomplete="off">
+        </label>
+      </fieldset>
+
+      <p id="announce-size" class="muted small"></p>
+      <button type="submit" class="primary big">Announce</button>
+    </form>
+  </section>
+
+  <!-- Requesting a spot -->
+  <section id="view-request" hidden>
+    <button type="button" class="link back" data-back>‹ Back</button>
+    <h2>Find me a spot</h2>
+    <form id="request-form">
+      <fieldset>
+        <legend>Where?</legend>
+        <label class="check">
+          <input type="radio" name="where" value="pin" checked>
+          <span id="request-pin-label"></span>
+        </label>
+        <label class="check">
+          <input type="radio" name="where" value="other">
+          <span>Somewhere else this time — tap the map</span>
+        </label>
+        <canvas id="request-map" class="map" tabindex="0" role="application" aria-label="Neighborhood map showing where we'll look for a spot."></canvas>
+        <p id="request-where" class="where" aria-live="polite"></p>
+        <label class="check">
+          <input type="checkbox" name="anyDistance">
+          <span>I don't mind walking</span>
+        </label>
+      </fieldset>
+
+      <fieldset>
+        <legend>When?</legend>
+        <label class="check">
+          <input type="radio" name="when" value="now" checked>
+          <span>I'm in the area now</span>
+        </label>
+        <label class="check">
+          <input type="radio" name="when" value="later">
+          <span><span class="badge pro">Pro</span> I'm on my way — line one up for when I arrive</span>
+        </label>
+
+        <div id="prearrival" hidden>
+          <label>I'll arrive in about
+            <select name="arriveIn"></select>
+          </label>
+          <label>Start looking
+            <select name="lead"></select>
+          </label>
+          <p class="muted small">Ten to twenty minutes out lines up best with neighbors who are warming up their cars. The finished app would read your arrival time from your phone; in this prototype you enter it.</p>
+        </div>
+
+        <div id="pro-upsell" class="note" hidden>
+          <p>Requesting a spot before you arrive is part of <strong>SpotSwap Pro</strong>.</p>
+          <button type="button" id="btn-try-pro">Turn on Pro — free in this prototype</button>
+        </div>
+      </fieldset>
+
+      <button type="submit" class="primary big">Find me a spot</button>
+    </form>
+  </section>
+
+  <!-- Being connected: part loading screen, part waiting room -->
+  <section id="view-connect" hidden>
+    <div id="connect-banner" class="notice warn" hidden></div>
+    <canvas id="connect-map" class="map" aria-hidden="true"></canvas>
+    <p class="muted small center">Illustration — these are not live cars.</p>
+    <h2 id="connect-title" aria-live="polite"></h2>
+    <p id="connect-sub" class="muted"></p>
+    <div id="connect-result" hidden></div>
+    <div id="connect-actions" class="card-actions"></div>
+  </section>
+
+  <script src="/gridmap.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
