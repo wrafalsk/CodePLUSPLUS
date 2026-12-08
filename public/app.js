@@ -12,7 +12,7 @@ const FT_PER_M = 3.28084;
 // The connecting screen doubles as a loading screen: even an instant match is
 // held back this long, so the search is something you can see happen.
 const MIN_CONNECT_MS = 2800;
-const VIEWS = ['auth', 'profile', 'area', 'app', 'announce', 'request', 'connect'];
+const VIEWS = ['auth', 'suspended', 'profile', 'area', 'app', 'announce', 'request', 'connect', 'report'];
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -21,11 +21,12 @@ let me = null;
 let config = {
   gracePeriodMinutes: 15, sizeClasses: [], leadMinutesOptions: [], maxRadiusBlocks: 10,
   metersPerBlock: 80, etaMetersPerMinute: 270, horizonBlocks: 40, maxArriveMinutes: 90, map: null,
+  signIn: { phone: false }, operator: { name: '', supportEmail: '' },
 };
 let catalog = [];
 let appState = { spots: [], request: null, notice: null };
 let currentView = 'auth';
-let pendingEmail = '';
+let pendingLogin = '';
 let pollTimer = null;
 let tickTimer = null;
 let stream = null;
@@ -44,6 +45,7 @@ const ui = {
   lostPanel: null, // id of the spot whose "someone else took it" panel is open
   seenNoticeId: undefined, // undefined until the first state has loaded
   connect: null, // { revealAt, intro, banner, pending, mapSpot } while the connecting screen is up
+  report: null, // { target, name } while the report screen is up
 };
 
 // ---------- helpers ----------
@@ -73,6 +75,11 @@ async function api(path, options = {}) {
   if (res.status === 401 && token && !path.startsWith('/api/auth/')) {
     signOutLocal();
     throw new Error('Your session ended — please sign in again.');
+  }
+  if (res.status === 403 && body.code === 'SUSPENDED' && me && !me.suspended) {
+    me.suspended = true;
+    stopLive();
+    route();
   }
   if (!res.ok) {
     throw Object.assign(new Error(body.error || `request failed (${res.status})`), { code: body.code });
@@ -174,7 +181,7 @@ function button(label, cls, onClick) {
 function show(view) {
   currentView = view;
   for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
-  $('#me-label').hidden = !['app', 'announce', 'request', 'connect'].includes(view);
+  $('#me-label').hidden = !['app', 'announce', 'request', 'connect', 'report'].includes(view);
   if (view !== 'connect') {
     animation?.stop();
     connectTimers.forEach(clearTimeout);
@@ -199,7 +206,7 @@ function signOutLocal() {
   sessionStore.removeItem(TOKEN_KEY);
   token = null;
   me = null;
-  pendingEmail = '';
+  pendingLogin = '';
   appState = { spots: [], request: null, notice: null };
   ui.seenNoticeId = undefined;
   ui.connect = null;
@@ -215,7 +222,13 @@ function route() {
   if (!me) {
     showEmailStep();
     show('auth');
-  } else if (!me.name || !me.neighborhood || !me.vehicle) {
+  } else if (me.suspended) {
+    const email = config.operator.supportEmail;
+    $('#suspended-contact').textContent = email
+      ? `If you think this is a mistake, write to ${email}.`
+      : '';
+    show('suspended');
+  } else if (!me.name || !me.neighborhood || !me.vehicle || !me.termsAccepted) {
     openProfile(false);
   } else if (!me.pin) {
     openArea(false);
@@ -392,19 +405,28 @@ function showEmailStep() {
   $('#dev-code').hidden = true;
 }
 
+// Whether a mobile number can be used depends on whether the server can send texts.
+function renderSignIn() {
+  const phone = config.signIn && config.signIn.phone;
+  $('#login-label').textContent = phone ? 'Email or mobile number' : 'Email';
+  $('#email-form').elements.login.placeholder = phone ? 'you@example.com or 555 010 0123' : 'you@example.com';
+  $('#btn-change-email').textContent = phone ? 'Use a different email or number' : 'Use a different email';
+}
+
 $('#email-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = new FormData(e.target).get('email').trim();
+  const login = new FormData(e.target).get('login').trim();
   try {
-    const { devCode } = await send('POST', '/api/auth/request', { email });
-    pendingEmail = email;
-    $('#code-email').textContent = email;
+    const { devCode, sentBy } = await send('POST', '/api/auth/request', { login });
+    pendingLogin = login;
+    $('#code-email').textContent = login;
+    $('#code-how').textContent = sentBy === 'text' ? 'texted' : 'emailed';
     $('#email-form').hidden = true;
     $('#code-form').hidden = false;
     const codeInput = $('#code-form').elements.code;
     if (devCode) {
       // Only sent by a server running in dev mode (or by the standalone demo).
-      $('#dev-code').textContent = `Email delivery is off in this demo, so here is your code: ${devCode}`;
+      $('#dev-code').textContent = `Nothing is really sent in this demo, so here is your code: ${devCode}`;
       $('#dev-code').hidden = false;
       codeInput.value = devCode;
     }
@@ -418,7 +440,7 @@ $('#code-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = new FormData(e.target).get('code').trim();
   try {
-    const result = await send('POST', '/api/auth/verify', { email: pendingEmail, code });
+    const result = await send('POST', '/api/auth/verify', { login: pendingLogin, code });
     token = result.token;
     sessionStore.setItem(TOKEN_KEY, token);
     me = result.user;
@@ -490,6 +512,11 @@ function openProfile(editing) {
   $('#profile-title').textContent = editing ? 'Edit profile & vehicle' : 'Set up your profile';
   $('#btn-profile-cancel').hidden = !editing;
   $('#profile-edit-note').hidden = !editing;
+  // Asked once, and again only if the terms change.
+  const needsTerms = !(me && me.termsAccepted);
+  $('#terms-row').hidden = !needsTerms;
+  form.elements.acceptTerms.required = needsTerms;
+  if (needsTerms && me && me.name && me.vehicle) $('#profile-title').textContent = 'Please accept the updated terms';
   if (me) {
     form.elements.name.value = me.name || '';
     form.elements.neighborhood.value = me.neighborhood || '';
@@ -526,6 +553,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
       name: data.name,
       neighborhood: data.neighborhood,
       vehicle: { make: data.make, model: data.model, color: data.color, sizeClass: data.sizeClass || '' },
+      acceptTerms: data.acceptTerms === 'on',
     });
     me = user;
     route();
@@ -619,46 +647,55 @@ function noticeText(n) {
   const next = n.rerouted === 'matched'
     ? "We've already lined up another spot for you."
     : "You're now first in line for the next spot that fits.";
+  // The other person's name is gone if they have since deleted their account.
+  const Buddy = n.buddy || 'Your swap buddy';
+  const buddy = n.buddy || 'your swap buddy';
   switch (n.kind) {
     case 'swap-completed':
       return {
         tone: 'ok',
         title: 'Swap complete — +1 Kudos',
-        body: `You and ${n.buddy} pulled it off. You now have ${n.kudos} Kudos.`,
+        body: `You and ${buddy} pulled it off. You now have ${n.kudos} Kudos.`,
       };
     case 'spot-lost': {
       if (n.role === 'leaver') {
         return {
           tone: 'warn',
-          title: `${n.buddy} couldn't get the spot`,
-          body: `${n.buddy} reported that your spot was taken before they could park. No Kudos for this one.`,
+          title: `${Buddy} couldn't get the spot`,
+          body: `${Buddy} reported that your spot was taken before they could park. No Kudos for this one.`,
         };
       }
       const who = { 'non-app': "a driver who isn't on SpotSwap", 'app-user': 'a different SpotSwap driver' }[n.reason] || 'someone else';
       return {
         tone: 'warn',
         title: 'Your spot was taken',
-        body: `${n.buddy} let us know that the spot went to ${who}. No Kudos for this one. ${next}`,
+        body: `${Buddy} let us know that the spot went to ${who}. No Kudos for this one. ${next}`,
       };
     }
     case 'swap-cancelled':
       if (n.role === 'leaver') {
         return {
           tone: 'warn',
-          title: `${n.buddy} cancelled`,
+          title: `${Buddy} cancelled`,
           body: 'Your spot is on offer to other neighbors again.',
         };
       }
       return {
         tone: 'warn',
-        title: `${n.buddy} is no longer leaving`,
+        title: `${Buddy} is no longer leaving`,
         body: `That spot isn't opening up after all. ${next}`,
       };
     case 'swap-timed-out':
       return {
         tone: 'warn',
         title: 'Swap not confirmed',
-        body: `Nobody confirmed your swap with ${n.buddy}, so no Kudos were awarded. Next time, tap “Handoff done” or “I'm parked”.`,
+        body: `Nobody confirmed your swap with ${buddy}, so no Kudos were awarded. Next time, tap “Handoff done” or “I'm parked”.`,
+      };
+    case 'spot-removed':
+      return {
+        tone: 'warn',
+        title: 'Your announcement was taken down',
+        body: `The people who run SpotSwap removed it for breaking the community rules.${config.operator.supportEmail ? ` Questions: ${config.operator.supportEmail}` : ''}`,
       };
     case 'request-expired':
       return {
@@ -690,11 +727,108 @@ function renderNotice() {
   if (!notice) return;
   const words = noticeText(notice);
   box.className = `notice ${words.tone}`;
+  const about = notice.buddy && me.lastBuddy && me.lastBuddy.name === notice.buddy ? me.lastBuddy : null;
   box.replaceChildren(
     h('strong', { text: words.title }),
     h('p', { text: words.body }),
+    about ? safetyLinks({ userId: about.userId }, about.name, about.blocked) : null,
     button('Dismiss', 'link', dismissNotice)
   );
+}
+
+// ---------- reporting and blocking ----------
+
+// Two separate, plainly labelled actions wherever another person is shown.
+// `target` says who: { spotId } is the other person on that spot, and
+// { userId } is the person you last swapped with.
+function safetyLinks(target, name, alreadyBlocked) {
+  return h('div', { class: 'safety' },
+    button(`Report ${name}`, 'link', () => openReport(target, name, alreadyBlocked)),
+    alreadyBlocked ? null : button(`Block ${name}`, 'link', () => blockPerson(target, name)));
+}
+
+function openReport(target, name, alreadyBlocked) {
+  ui.report = { target, name };
+  const form = $('#report-form');
+  form.reset();
+  $('#report-title').textContent = `Report ${name}`;
+  $('#report-block-label').textContent = `Also block ${name}, so you aren't shown or matched with each other again`;
+  form.elements.block.closest('label').hidden = !!alreadyBlocked;
+  form.elements.block.checked = !alreadyBlocked;
+  show('report');
+}
+
+$('#report-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ui.report) return;
+  const data = new FormData(e.target);
+  const { target, name } = ui.report;
+  try {
+    const result = await send('POST', '/api/reports', {
+      ...target,
+      reason: data.get('reason'),
+      details: data.get('details'),
+      block: data.get('block') === 'on',
+    });
+    ui.report = null;
+    show('app');
+    await refresh();
+    toast(result.blocked
+      ? `Thanks — your report has been sent, and ${name} is blocked.`
+      : 'Thanks — your report has been sent.');
+  } catch (err) {
+    fail(err);
+  }
+});
+
+async function blockPerson(target, name) {
+  const sure = confirm(
+    `Block ${name}?\n\nYou won't be shown each other's spots or matched with each other, and they won't be told. ` +
+    'If you are in a swap with them right now, it ends.'
+  );
+  if (!sure) return;
+  try {
+    await send('POST', '/api/blocks', target);
+    if (currentView === 'connect') closeConnect();
+    await refresh();
+    toast(`${name} is blocked. You can undo this under “People you've blocked”.`);
+  } catch (err) {
+    fail(err);
+    refresh();
+  }
+}
+
+async function unblockPerson(entry) {
+  try {
+    await api(`/api/blocks/${encodeURIComponent(entry.userId)}`, { method: 'DELETE' });
+    await refresh();
+    toast(`${entry.name} is no longer blocked.`);
+  } catch (err) {
+    fail(err);
+  }
+}
+
+// The quiet end of the home screen: who you've blocked, who you last swapped
+// with, which account this is, and how to reach whoever runs the service.
+function renderAccount() {
+  const blocked = me.blocked || [];
+  $('#blocked-box').hidden = !blocked.length;
+  $('#blocked-people').replaceChildren(...blocked.map((entry) => h('div', { class: 'blocked-row' },
+    h('span', { text: entry.name }),
+    button('Unblock', 'link', () => unblockPerson(entry)))));
+
+  const buddy = me.lastBuddy;
+  const line = $('#last-buddy');
+  line.hidden = !buddy;
+  if (buddy) {
+    line.replaceChildren(
+      `Your last swap was with ${buddy.name}. Something wrong? `,
+      safetyLinks({ userId: buddy.userId }, buddy.name, buddy.blocked));
+  }
+
+  $('#signed-in-as').textContent = `Signed in as ${me.email || me.phone}.`;
+  const email = config.operator.supportEmail;
+  $('#support-contact').replaceChildren(...(email ? [' · ', h('a', { href: `mailto:${email}`, text: 'Contact us' })] : []));
 }
 
 // ---------- home: your swap ----------
@@ -835,6 +969,7 @@ function leaverCard(spot) {
       button('✅ Handoff done', 'primary', () => completeSwap(spot)),
       button('Someone else took it', '', () => { ui.lostPanel = spot.id; renderApp(); }),
       button('Cancel', '', () => cancelAnnouncement(spot))));
+    card.append(safetyLinks({ spotId: spot.id }, spot.claimerName));
   } else {
     card.append(h('div', { class: 'card-actions' },
       button("I've left", '', () => completeSwap(spot)),
@@ -867,6 +1002,7 @@ function takerCard(spot, request) {
       button('Show on map', '', () => openConnect({ intro: 'resume' })),
       button('It was taken', '', () => { ui.lostPanel = spot.id; renderApp(); }),
       button('Cancel', '', cancelRequest)));
+    card.append(safetyLinks({ spotId: spot.id }, spot.ownerName));
   }
   return card;
 }
@@ -910,6 +1046,7 @@ function feedCard(spot) {
   if (spot.status !== 'claimed' && spot.fit !== 'too-big' && !matchedElsewhere) {
     card.append(h('div', { class: 'card-actions' }, button("🚗 I'll take it", 'primary', () => claimSpot(spot))));
   }
+  card.append(safetyLinks({ spotId: spot.id }, spot.ownerName));
   return card;
 }
 
@@ -963,6 +1100,7 @@ function renderHomeMap(visible, mine, matchedSpot) {
 function renderApp() {
   if (currentView !== 'app' || !me) return;
   renderNotice();
+  renderAccount();
 
   const mine = appState.spots.find((s) => s.isMine);
   const request = appState.request;
@@ -1371,16 +1509,18 @@ function renderConnect() {
 
 $('#btn-edit-profile').addEventListener('click', () => openProfile(true));
 
-$('#btn-logout').addEventListener('click', async () => {
+$('#btn-logout').addEventListener('click', () => signOut());
+
+async function signOut() {
   try {
     await send('POST', '/api/auth/logout');
   } catch {
     /* signing out locally is what matters */
   }
   signOutLocal();
-});
+}
 
-$('#btn-delete').addEventListener('click', async () => {
+async function deleteAccount() {
   if (!confirm('Delete your account? This removes your profile, vehicle, pin, Kudos and anything you have in progress. It cannot be undone.')) {
     return;
   }
@@ -1392,7 +1532,12 @@ $('#btn-delete').addEventListener('click', async () => {
   } catch (err) {
     fail(err);
   }
-});
+}
+
+$('#btn-delete').addEventListener('click', deleteAccount);
+// A suspended account keeps these two.
+$('#btn-suspended-logout').addEventListener('click', signOut);
+$('#btn-suspended-delete').addEventListener('click', deleteAccount);
 
 // ---------- keeping the screen current ----------
 
@@ -1497,6 +1642,7 @@ async function boot() {
   }
   SpotMap.init(config.map);
   renderCatalogLists();
+  renderSignIn();
   if (token) {
     try {
       me = (await api('/api/me')).user;

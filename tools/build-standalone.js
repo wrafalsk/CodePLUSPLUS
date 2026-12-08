@@ -59,6 +59,7 @@ function build() {
   html = replaceOnce(html, '<title>SpotSwap</title>', '<title>SpotSwap — standalone demo</title>');
   html = replaceOnce(html, '  <link rel="manifest" href="/manifest.webmanifest">\n', '');
   html = replaceOnce(html, '  <link rel="icon" href="/icon.svg" type="image/svg+xml">\n', '');
+  html = replaceOnce(html, '  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">\n', '');
   html = replaceOnce(
     html,
     '<link rel="stylesheet" href="/vendor/maplibre-gl/maplibre-gl.css">',

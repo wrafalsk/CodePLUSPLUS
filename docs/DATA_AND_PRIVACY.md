@@ -4,8 +4,9 @@
 matching trustworthy: one stable vehicle per person, so a spot is only offered
 to cars that fit it; a saved place to park, so it is only offered to people
 who will walk that far; and Kudos, so there is some record of who follows
-through. The cost is that the service holds an email address and a parking pin
-per user, which are personal data and have to be treated that way.
+through. The cost is that the service holds an email address or mobile number
+and a parking pin per user, which are personal data and have to be treated
+that way.
 
 The design keeps that cost as small as it can be: **the account is the only
 thing that persists, there are no passwords to steal, the app reads your
@@ -17,7 +18,8 @@ when it ends.**
 
 | Data | Where | How long | Who can see it |
 |---|---|---|---|
-| Email address | Server (account) | Until the account is deleted | Only its owner |
+| Email address or mobile number — whichever the account signs in with | Server (account) | Until the account is deleted | Only its owner |
+| When the terms were accepted, and which version | Server (account) | Until the account is deleted | Only its owner |
 | Display name | Server (account) | Until changed or deleted | Neighbors, on that user's announcements; and their swap buddy |
 | Kudos (count of completed swaps) | Server (account) | Until the account is deleted | Neighbors, next to the display name |
 | Vehicle: make, model, color, length, size class | Server (account) | Until changed or deleted | Neighbors, on that user's announcements |
@@ -31,6 +33,11 @@ when it ends.**
 | Request for a spot: where to search, how far, arrival time | Server | Until matched and finished, cancelled, or 45 minutes past the arrival time | Only its owner — except that, once matched, the leaver is shown when to expect them |
 | Who is taking a spot | Server | Same lifetime as the swap | Only the two people in that swap; others just see the spot is taken |
 | The latest notice ("your spot was taken…") | Server | Until dismissed, or replaced by a newer one | Only its recipient |
+| Who you have blocked | Server (account) | Until you unblock them, or either account is deleted | Only you; the person blocked is not told |
+| Who you last swapped with | Server (account) | 24 hours | Only you |
+| A report about someone: what was wrong, any details given, and what was on screen (their name, car, and the note if the reporter could see it) | Server | Until 90 days after the operator has dealt with it | Only the operator |
+| A marker that an email or number belongs to a suspended account | Server, as a keyed hash only | Until the suspension is lifted | Nobody |
+| How many requests each network address has made | Server memory only | 5 to 15 minutes | Nobody |
 | Location access setting ("only when I tap" or "Always") | Device only, per account | Until changed, or the account is deleted | Nobody |
 | Where the map was last looking | Device only | Until sign-out | Nobody |
 | "Hide spots too small" preference | Device only | Until cleared | Nobody |
@@ -159,8 +166,9 @@ may), and where the map was last looking is forgotten at sign-out.
 
 ## What passwordless sign-in buys
 
-Sign-in is an emailed 6-digit code; the first code for a new address creates
-the account. So:
+Sign-in is a 6-digit code sent by email — or by text message to a mobile
+number, where the operator has set that up. The first code for a new address
+or number creates the account. So:
 
 - **There is no password database.** The most damaging thing in a typical
   breach — reusable credentials — does not exist here.
@@ -171,9 +179,79 @@ the account. So:
   million possibilities.
 - Requesting a code answers the same way whether or not the address has an
   account, so the sign-in form can't be used to find out who has signed up.
+- Codes are never written to disk, even where the rest of the data is.
+- On top of the limits per address or number, each network address is limited
+  in how many codes it can ask for and how many it can try. That is what stops
+  someone working through a list of other people's emails or numbers.
 
-The trade-off is a dependency on email delivery, which is why it is pluggable
-(see `server/mailer.js`) rather than built in.
+The trade-off is a dependency on delivery, which is why it is pluggable (see
+`server/mailer.js` and `server/sms.js`) rather than built in. Whichever
+service delivers the code is given the email address or number and the code,
+and nothing else.
+
+**A mobile number is a little more revealing than an email address** — it is
+harder to make a throwaway one — and each text costs money, which makes the
+sign-in form a target for running up a bill. So signing in by number is off
+until the operator turns it on, and there is an overall cap on texts per hour.
+
+**One exception, for app stores.** Google requires a way for its reviewers to
+sign in, and they cannot receive a code. So the operator can name one address
+that signs in with a fixed code instead (`REVIEW_LOGIN`, `REVIEW_CODE`). It is
+off unless both are set, it works for that one account only, and wrong guesses
+at it are cut off after ten in an hour.
+
+## Why not a driver's license number
+
+Using a driver's license number to sign in, or collecting it at sign-up, was
+considered and left out. The reasoning:
+
+- **It does not prove who someone is.** A license number is printed on a card
+  that gets photographed, photocopied and typed into forms. Knowing a number
+  is not evidence of being its owner, and the app has no way to check one
+  against the issuing state.
+- **It is among the most regulated things an app can hold.** In California —
+  and it is typical — a name together with a driver's license number is
+  "personal information" whose loss must be reported to everyone affected,
+  and a license number is "sensitive personal information" under the state's
+  privacy law. Holding it turns any security lapse into a legal event.
+- **Google Play looks harder at it.** Government ID numbers must be declared,
+  justified by what the app does, and never shown to other users.
+- **It adds nothing to matching.** The match depends on the car's length and
+  where it is. The account already avoids license plates for the same reason.
+
+What a license number would be *for* — knowing that an account is a real,
+single, licensed driver — is better met in two other ways:
+
+- **A verified mobile number**, which the app now supports. It is the usual
+  way to make accounts costly to fake.
+- **An identity check by a service built for it**, if more is ever needed —
+  most likely for renting out private spots, where money and people's homes
+  are involved. Such a service looks at the license and answers "verified" or
+  "not". The app would store that answer and never the number.
+
+## Reports, blocking and suspension
+
+People in a swap are strangers meeting on a street, and their names and notes
+are seen by other people, so the app has to offer a way to report and to
+block. What that involves:
+
+- **A report** is seen only by the operator. It records who made it, who it
+  is about, what was wrong, and a copy of what was on screen — because the
+  spot itself will have been deleted long before anyone reads the report. The
+  person reported is not told who reported them, or that they were.
+- **A block** is recorded on the blocker's account. Neither person is then
+  shown the other's spots or matched with them. The person blocked is not
+  told, and nothing they can see changes in a way that would give it away.
+- **The person you last swapped with** is remembered for 24 hours, so that
+  you can still report or block them once the swap has gone from the screen.
+  After that the app no longer knows who it was.
+- **A suspension** is the operator's decision. The account can still sign in,
+  see that it is suspended, and delete itself. A keyed hash of its email or
+  number is kept so that deleting the account and starting again does not
+  shake the suspension off.
+- **Only someone you can see can be reported or blocked** — the other person
+  on a spot shown to you, or the person you last swapped with. An account's
+  id on its own names nobody, so ids cannot be fished for.
 
 ## Why vehicle details, and how precise
 
@@ -207,6 +285,7 @@ people to confirm.
 ## What is never collected
 
 - **Passwords** — there are none.
+- **Driver's license numbers, or any other government ID.** See above.
 - **A trail of where you have been.** Positions arrive only as places you
   chose to save, and the only one kept beyond a swap is your pin.
 - **Your position while you are being followed.** Only "minutes away" is sent.
@@ -219,40 +298,62 @@ people to confirm.
 "Delete account" in the app calls `DELETE /api/me`, which immediately removes
 the account — email, vehicle, pin and Kudos — along with every session, any
 pending code, and anything that user has in progress. If they were in the
-middle of a swap, the other person is told and, if they were the one waiting
-for the spot, goes to the front of the line. Nothing about the deleted user
-remains on the server, and the same email can later start a fresh account. On
-the device, the location setting and the map's last view are cleared too.
+middle of a swap, the other person is told — though no longer with whom — and,
+if they were the one waiting for the spot, goes to the front of the line. The
+deleted user also disappears from other people's block lists, and any reports
+made about them are deleted. On the device, the location setting and the map's
+last view are cleared too.
+
+Three things outlast the account, none of which names it:
+
+- **Reports the user made** about other people stay, so they can still be
+  acted on, with the user's account removed from them.
+- **If the account was suspended**, the hash that keeps it suspended stays.
+- **Anonymous lifecycle events**, which never referred to the account.
+
+Apart from a suspension, the same email or number can later start a fresh
+account. The same steps are set out for users at `/delete-account`, which also
+works for someone who no longer has the app.
 
 ## The prototype vs. a real deployment
 
-The prototype keeps everything in memory, so **accounts are lost when the
-server restarts**. That is fine for trying it out and wrong for real users.
-Before that, it needs:
+Run with no settings, the server keeps everything in memory, so **accounts are
+lost when it restarts**. That is fine for trying it out and wrong for real
+users. `docs/HOSTING.md` walks through a real deployment; in terms of data, it
+needs:
 
-1. **A database for accounts** — and only accounts. Announcements and requests
-   can stay in memory or a store that expires entries; losing them on restart
-   costs a few minutes of data. Encrypt it at rest; the email and pin columns
-   are the sensitive ones. Consider whether the pin needs meter precision at
-   all: rounded to a few tens of meters it would match just as well.
-2. **A real mailer**, plugged in through `MAILER_MODULE`. In production the
-   server refuses sign-ins without one rather than logging codes.
+1. **Somewhere to keep the accounts.** Setting `DATA_FILE` keeps all data in
+   one file, readable only by the server's own user, rewritten whole and never
+   left half-written. That is enough for a few neighborhoods. Put it on a disk
+   your host encrypts, and back it up — it holds the emails, numbers and pins.
+   A database is the step after, and is needed before any money is involved.
+   Consider, too, whether the pin needs meter precision at all: rounded to a
+   few tens of meters it would match just as well.
+2. **A real mailer**, plugged in through `MAILER_MODULE`; an adapter for one
+   provider is included. In production the server refuses sign-ins without
+   one rather than logging codes.
 3. **HTTPS**, so tokens and codes are not readable in transit. Browsers also
-   refuse to share location with a page that is not served over it.
+   refuse to share location with a page that is not served over it. Behind a
+   proxy that provides it, the server redirects plain http and tells browsers
+   to insist on https from then on.
 4. **A map provider chosen on purpose.** The defaults are OpenFreeMap, a
    free public service paid for by donations, and OpenStreetMap's own tile
    server, which is for light use and comes with a usage policy. Real traffic
    needs a provider with terms that fit, or a map you host — and whichever it
    is becomes a party that sees what your users look at.
-5. **Rate limiting by IP address** on the sign-in endpoints. The per-email
-   limits above stop guessing, but someone who knows a user's address could
-   still use up that address's hourly code allowance to keep them from signing
-   in; only limits by source can stop that.
-6. **A privacy notice and consent at sign-up.** An email address plus a
-   neighborhood, vehicle and the place someone parks is personal data under
-   GDPR and CCPA, and location is treated as especially sensitive. The notice
-   has to cover the location settings and the map provider. Access and
-   deletion are already covered by `GET /api/me` and `DELETE /api/me`.
+5. **The proxy setting right.** Limits per network address are built in, but
+   they depend on the server knowing each visitor's real address. Behind a
+   host's proxy that means `TRUST_PROXY=1` (the default on the hosts the server
+   recognizes); set wrongly, every visitor looks like the same one.
+6. **The privacy policy and terms reviewed.** The pages at `/privacy`,
+   `/terms` and `/delete-account` are drafts that match what the software
+   does, and the terms are accepted before a profile can be created. An email
+   or number plus a neighborhood, vehicle and the place someone parks is
+   personal data under GDPR and CCPA, and location is treated as especially
+   sensitive; have the wording checked for where you operate, and make sure it
+   names your actual hosting, email, text and map providers.
+7. **Someone reading the reports.** Reporting only protects anyone if reports
+   are acted on. That needs `ADMIN_TOKEN` set and a person who checks.
 
 One limit that accounts do not fix: neighborhood codes are still free text and
 a pin can be dropped anywhere, so anyone can join any neighborhood and see the
@@ -266,6 +367,9 @@ live in that browser's own storage and go nowhere; the "neighbors" in it are
 generated, not real people; and sign-in codes are shown on screen because a
 file cannot send email. Nothing is hashed there, because there is nobody to
 protect the data from — it never leaves the browser it was typed into.
+
+Reports made in the demo are stored with everything else in that browser;
+there is no operator to read them.
 
 The one thing it does fetch is the map, from OpenFreeMap, on the terms
 described above. Opened from a file, it never asks OpenStreetMap's own tile

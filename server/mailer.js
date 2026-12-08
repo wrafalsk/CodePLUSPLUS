@@ -9,7 +9,8 @@ const path = require('path');
 //
 //     async function sendLoginCode(email, code) { ... }
 //
-// and wire it to whatever you use (SES, Postmark, SMTP...). Without one:
+// and wire it to whatever you use. server/adapters/email-resend.js is one,
+// ready to use. Without a module:
 //   - outside production, codes are printed to the server console
 //   - in production, sign-in is refused — codes are never silently logged
 

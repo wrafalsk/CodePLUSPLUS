@@ -37,15 +37,26 @@ const DEFAULT_MAP = {
   start: { lat: 20, lng: 0, zoom: 1.2 },
 };
 
-// options.sendLoginCode(email, code): delivers a sign-in code.
+// options.sendLoginCode(kind, to, code): delivers a sign-in code, by email
+//   (kind 'email') or text message (kind 'phone').
 // options.showLoginCodes: also hand the code to the browser (development and
-// the standalone demo only).
+//   the standalone demo only).
 // options.map: where the map imagery comes from and where it opens.
+// options.operator: { name, supportEmail } of whoever runs this service.
+// options.isAdmin(token): true for the operator's own token. Without it the
+//   admin routes do not exist.
 function createApi(core, options) {
-  function requireUser(token) {
+  // A suspended account may look at itself, sign out and delete itself.
+  function requireUser(token, evenIfSuspended) {
     const user = core.getUserByToken(token);
     if (!user) throw fail(401, 'sign in required');
+    if (user.suspended && !evenIfSuspended) throw fail(403, 'this account is suspended', 'SUSPENDED');
     return user;
+  }
+
+  function requireAdmin(token) {
+    // Indistinguishable from a route that doesn't exist.
+    if (!options.isAdmin || !options.isAdmin(token)) throw fail(404, 'not found');
   }
 
   // request: { method, path, query: URLSearchParams, body: object, token }
@@ -68,6 +79,9 @@ function createApi(core, options) {
         maxArriveMinutes: c.maxArriveMinutes,
         leadMinutesOptions: c.leadMinutesOptions,
         maxWaitMinutes: c.maxWaitMinutes,
+        signIn: { phone: !!c.phoneSignIn, defaultCountryCode: c.phoneDefaultCountryCode },
+        termsVersion: c.termsVersion,
+        operator: options.operator || { name: '', supportEmail: '' },
       });
     }
 
@@ -81,14 +95,30 @@ function createApi(core, options) {
 
     // ---------- passwordless sign-in ----------
 
+    // "login" is an email address or a mobile number. ("email" is the old
+    // name for the same field.)
     if (name === 'POST /api/auth/request') {
-      const { email, code } = core.requestLoginCode(body.email);
-      await options.sendLoginCode(email, code);
-      return ok(Object.assign({ ok: true }, options.showLoginCodes ? { devCode: code } : {}));
+      const { kind, to, code, review } = core.requestLoginCode(body.login !== undefined ? body.login : body.email);
+      // The review account has a fixed code; there is nothing to send or show.
+      if (review) return ok({ ok: true, sentBy: kind === 'phone' ? 'text' : 'email' });
+      try {
+        await options.sendLoginCode(kind, to, code);
+      } catch (err) {
+        core.discardLoginCode(to); // nobody received it
+        if (err.status) throw err;
+        if (options.reportError) options.reportError(err);
+        throw fail(502, kind === 'phone'
+          ? "we couldn't text that number — check it, or use your email instead"
+          : "we couldn't send that email — check the address and try again");
+      }
+      return ok(Object.assign(
+        { ok: true, sentBy: kind === 'phone' ? 'text' : 'email' },
+        options.showLoginCodes ? { devCode: code } : {}
+      ));
     }
 
     if (name === 'POST /api/auth/verify') {
-      const result = core.verifyLoginCode(body.email, body.code);
+      const result = core.verifyLoginCode(body.login !== undefined ? body.login : body.email, body.code);
       return ok({ token: result.token, user: core.selfView(result.user) });
     }
 
@@ -99,7 +129,7 @@ function createApi(core, options) {
 
     // ---------- account ----------
 
-    if (name === 'GET /api/me') return ok({ user: core.selfView(requireUser(token)) });
+    if (name === 'GET /api/me') return ok({ user: core.selfView(requireUser(token, true)) });
 
     if (name === 'PUT /api/me') {
       return ok({ user: core.selfView(core.updateProfile(requireUser(token), body)) });
@@ -114,8 +144,35 @@ function createApi(core, options) {
     }
 
     if (name === 'DELETE /api/me') {
-      core.deleteAccount(requireUser(token));
+      core.deleteAccount(requireUser(token, true));
       return ok({ ok: true });
+    }
+
+    // ---------- reporting and blocking ----------
+
+    // body: { spotId } for the other person on a spot, or { userId } for the
+    // person you last swapped with; plus { reason, details, block } on a report.
+    if (name === 'POST /api/reports') return ok(core.reportUser(requireUser(token), body), 201);
+
+    if (name === 'POST /api/blocks') return ok(core.blockUser(requireUser(token), body), 201);
+
+    const unblock = path.match(/^\/api\/blocks\/([\w-]+)$/);
+    if (method === 'DELETE' && unblock) return ok(core.unblockUser(requireUser(token), unblock[1]));
+
+    // ---------- the operator ----------
+
+    if (path.startsWith('/api/admin/')) {
+      requireAdmin(token);
+      if (name === 'GET /api/admin/reports') return ok({ reports: core.listReports() });
+      const admin = path.match(/^\/api\/admin\/(reports|users|spots)\/([\w-]+)(?:\/(resolve|suspend|unsuspend))?$/);
+      if (admin) {
+        const [, what, id, verb] = admin;
+        if (method === 'POST' && what === 'reports' && verb === 'resolve') return ok({ report: core.resolveReport(id, body.resolution) });
+        if (method === 'POST' && what === 'users' && verb === 'suspend') return ok({ user: core.suspendUser(id, body.reason) });
+        if (method === 'POST' && what === 'users' && verb === 'unsuspend') return ok({ user: core.unsuspendUser(id) });
+        if (method === 'DELETE' && what === 'spots' && !verb) return ok(core.removeSpot(id));
+      }
+      throw fail(404, 'not found');
     }
 
     if (name === 'POST /api/notice/dismiss') {

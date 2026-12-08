@@ -2,7 +2,7 @@
 
 // Minimal service worker: cache the app shell so the UI loads instantly,
 // but never cache /api/ — matching data must always be live.
-const CACHE = 'spotswap-shell-v4';
+const CACHE = 'spotswap-shell-v5';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/spotmap.js', '/connecting.js',
   '/vendor/maplibre-gl/maplibre-gl.js', '/vendor/maplibre-gl/maplibre-gl.css',

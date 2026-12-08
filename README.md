@@ -16,8 +16,8 @@ Open [`spotswap-standalone.html`](spotswap-standalone.html) in a browser. It
 is the whole app in one file, with browser storage standing in for the server.
 The only thing it fetches from the internet is the map itself.
 
-- Sign in with any email. The code appears on screen, since a file can't send
-  email.
+- Sign in with any email address or mobile number. The code appears on
+  screen, since a file can't send anything.
 - Set your parking pin by tapping the map, by sharing your location, or with
   **Demo: use a sample location** if you would rather not say where you are.
 - **On your own:** made-up neighbors play the other side, around wherever you
@@ -30,8 +30,11 @@ The only thing it fetches from the internet is the map itself.
 
 ## How it works
 
-**Accounts, without passwords.** Enter your email, get a 6-digit code, and
-you're in; the first code for a new address creates the account.
+**Accounts, without passwords.** Enter your email address — or your mobile
+number, where the server is set up to send texts — get a 6-digit code, and
+you're in. The first code for a new address or number creates the account.
+Before a profile can be created, the [terms and community rules](public/legal/terms.html)
+have to be accepted.
 
 **Your vehicle decides which spots fit.** A parallel spot is about as long as
 the car that just left it, so each spot is compared with your vehicle's length:
@@ -96,6 +99,14 @@ first, the leaver taps *Someone else took it* and cancels the swap. Then:
 The taker can report the same thing from their side, and the same protection
 applies if the leaver simply changes their mind.
 
+**Reporting and blocking.** Wherever another person appears — on a spot in
+the list, on your swap, and in the notice after a swap — there is a *Report*
+link and a *Block* link. A report goes to whoever runs the service, who can
+take an announcement down or suspend an account. Blocking someone means the
+two of you are no longer shown each other's spots or matched, and they are not
+told. For a day after a swap you can still report or block the person you
+swapped with.
+
 ## Location
 
 **Your location is read at the moment you ask for it, and not otherwise —
@@ -133,11 +144,12 @@ Who sees which places, and what is stored, is set out in
 
 ## What is stored about users
 
-Accounts mean the server keeps an email address, display name, neighborhood,
-vehicle, parking pin and Kudos for each user. There are no passwords, no
-history of where anyone has been or parked, and an account can be deleted from
-inside the app. The full breakdown — what is stored, for how long, who can see
-it, and what a real deployment still needs — is in the privacy doc.
+Accounts mean the server keeps an email address or mobile number, display
+name, neighborhood, vehicle, parking pin and Kudos for each user. There are no
+passwords, no history of where anyone has been or parked, and an account can
+be deleted from inside the app. The full breakdown — what is stored, for how
+long, who can see it, and why a driver's license number is not among it — is
+in the privacy doc.
 
 ## Running it
 
@@ -153,11 +165,13 @@ To use it from your phone, open your computer's LAN address on port 3000.
 Over plain `http` like that, the phone's browser will not share its location,
 so set places by tapping the map; the location buttons need HTTPS.
 
-Sign-in needs to send email, and that part is deliberately pluggable so the
-app stays dependency-free. Point `MAILER_MODULE` at a file that exports
-`async function sendLoginCode(email, code)` and connect it to your email
-provider. With `NODE_ENV=production` the server refuses sign-ins until a
-mailer is configured, rather than writing codes to the log.
+Sign-in needs to send email, and that part is pluggable so the app stays
+dependency-free. Point `MAILER_MODULE` at a file that exports
+`async function sendLoginCode(email, code)`; `server/adapters/email-resend.js`
+is one, ready to use. With `NODE_ENV=production` the server refuses sign-ins
+until a mailer is configured, rather than writing codes to the log. Signing in
+with a mobile number works the same way through `SMS_MODULE`, and is off in
+production until that is set.
 
 | Variable | Default | Purpose |
 |---|---|---|
@@ -168,14 +182,29 @@ mailer is configured, rather than writing codes to the log.
 | `MAILER_MODULE` | — | Path to a module that delivers sign-in codes |
 | `DEV_SHOW_LOGIN_CODES` | off | Set to `1` to show codes in the browser; ignored in production |
 | `NODE_ENV` | — | `production` requires `MAILER_MODULE` and disables on-screen codes |
+| `DATA_FILE` | — | A file to keep the data in, so accounts survive a restart |
+| `SMS_MODULE` | — | Path to a module that delivers sign-in codes by text; turns on sign-in by mobile number |
+| `ADMIN_TOKEN` | — | The operator's key to the report and suspension routes |
+| `OPERATOR_NAME`, `SUPPORT_EMAIL` | — | Who runs the service; shown on the terms, privacy and account-deletion pages |
 | `MAP_STYLE_URL` | OpenFreeMap's "liberty" style | The map: a MapLibre vector style. `off` to use image tiles only |
 | `MAP_TILE_URL` | OpenStreetMap's tile server | Image tiles to fall back on, as a `{z}/{x}/{y}` URL. `off` for none |
 | `MAP_ATTRIBUTION` | © OpenStreetMap contributors | The credit shown on the image tiles; HTML |
 | `MAP_TILE_MAX_ZOOM` | `19` | The deepest zoom level `MAP_TILE_URL` serves |
 | `MAP_START` | `20,0,1.2` (the whole world) | Where the map opens before a pin exists, as `lat,lng,zoom` |
 
-The prototype keeps all data in memory, so **accounts are lost when the server
-restarts**. See the privacy doc for what a real deployment needs.
+Without `DATA_FILE`, all data is in memory and **accounts are lost when the
+server restarts**, which is what you want while trying things out.
+
+## Putting it online, and onto Google Play
+
+- **[docs/HOSTING.md](docs/HOSTING.md)** — where to host it and why, what it
+  costs, every setting, and how to read and act on reports. A `Dockerfile`
+  and settings files for two hosts are included.
+- **[docs/GOOGLE_PLAY.md](docs/GOOGLE_PLAY.md)** — what Google Play requires,
+  what the app already does about it, and the steps that are yours.
+- **[docs/PAID_TIER_AND_PRIVATE_SPOTS.md](docs/PAID_TIER_AND_PRIVATE_SPOTS.md)**
+  — an exploration of paid features and of renting out private driveways and
+  garages. Not built.
 
 ## The map
 
@@ -247,17 +276,22 @@ server/api.js                 The JSON API, independent of how requests arrive
 server/geo.js                 Real-world positions: distance, direction, rounding to a block
 server/vehicles.js            Vehicle length table and the fit rule
 server/store.js               The server's copy of the rules, with real cryptography
-server/server.js              HTTP: static files, the API, the live-update stream
-server/mailer.js              Pluggable delivery of sign-in codes
+server/persist.js             Keeping the data in a file between restarts
+server/server.js              HTTP: the app's files, the API, limits, security headers, live updates
+server/mailer.js, sms.js      Pluggable delivery of sign-in codes, by email and by text
+server/adapters/              Ready-made delivery through Resend (email) and Twilio (texts)
 public/                       The app (plain HTML, CSS and JavaScript)
+public/legal/                 Terms, privacy policy and account-deletion pages
+public/icons/                 App icons
 public/spotmap.js             The real map: pins, walking radius, spots, the matched spot
 public/connecting.js          The "connecting" illustration
 public/vendor/maplibre-gl/    The map library, unmodified
 standalone/                   Browser storage in place of the server, plus demo neighbors
 tools/build-standalone.js     Builds spotswap-standalone.html from the files above
 tools/simulate.js             Grace-period experiment
-test/                         Sizing, geometry, accounts, matching, HTTP API and build tests
-docs/DATA_AND_PRIVACY.md      What is stored and why
+test/                         Sizing, geometry, accounts, matching, HTTP API, server and build tests
+Dockerfile, fly.toml, railway.json   For hosting it
+docs/                         Privacy, hosting, Google Play, and what could be built next
 ```
 
 `core.js`, `api.js`, `geo.js` and `vehicles.js` use no Node APIs, so the
@@ -285,17 +319,24 @@ after changing anything in `public/`, `standalone/` or those four files, run
   Kudos are used for anything that matters they need a stronger check, such as
   both people confirming.
 - **Pro has no billing.**
+- **Nobody is told anything while the app is closed.** There are no
+  notifications yet.
+- **An account has one way to sign in** — the email or the number it was
+  created with. A second cannot be added yet.
+- Mobile numbers are checked for shape, not existence; a number without a
+  country code is assumed to be a US or Canadian one unless configured.
 - Vehicle length is per model, not per year or trim.
 - Neighborhood codes are free text, so anyone can join any neighborhood. Only
   spots within about 40 blocks of your pin are ever shown to you, so the same
   code used in two different places does not mix them up.
-- Data is in memory only.
+- Data is kept in one file by one server process. That suits a few
+  neighborhoods; see the hosting doc for where it stops.
 
 ## Roadmap
 
 - Address search, and walking distance along streets
 - A native wrapper, for arrival times that keep updating with the app closed
 - Notifications when you are connected or rerouted while the app is closed
-- A database for accounts
+- A database, when one file is no longer enough
 - Verified neighborhoods instead of codes
 - A sturdier basis for Kudos

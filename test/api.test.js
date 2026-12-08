@@ -4,7 +4,16 @@
 
 const test = require('node:test');
 const assert = require('node:assert');
+
+// These tests sign dozens of people up from one address within seconds, which
+// is exactly what the per-address limits exist to stop. (Those limits have
+// their own tests, in server.test.js.)
+process.env.RATE_LIMIT_CODES = '0';
+process.env.RATE_LIMIT_GUESSES = '0';
+process.env.ADMIN_TOKEN = 'test-admin-token-0123456789abcdefghij';
+
 const mailer = require('../server/mailer');
+const sms = require('../server/sms');
 const geo = require('../server/geo');
 const { server } = require('../server/server');
 
@@ -16,9 +25,10 @@ const at = (blocksEast, blocksNorth) =>
 let base;
 let counter = 0;
 
-// Capture login codes instead of emailing them.
+// Capture login codes instead of emailing or texting them.
 const sentCodes = new Map();
 mailer.setTransport(async (email, code) => sentCodes.set(email, code));
+sms.setTransport(async (phone, code) => sentCodes.set(phone, code));
 
 test.before(async () => {
   await new Promise((resolve) => server.listen(0, resolve));
@@ -52,7 +62,7 @@ async function signIn(email) {
 async function signUp(name, { neighborhood = 'api-hood', make = 'Honda', model = 'Civic', pin = HERE, radiusBlocks = 4, anyDistance = false } = {}) {
   const email = `${name.toLowerCase()}-${counter++}@example.com`;
   const token = await signIn(email);
-  const profile = await call('/api/me', { method: 'PUT', token, body: { name, neighborhood, vehicle: { make, model } } });
+  const profile = await call('/api/me', { method: 'PUT', token, body: { name, neighborhood, vehicle: { make, model }, acceptTerms: true } });
   assert.strictEqual(profile.status, 200);
   const area = await call('/api/me/area', { method: 'PUT', token, body: { pin, radiusBlocks, anyDistance } });
   assert.strictEqual(area.status, 200);
@@ -68,7 +78,7 @@ test('passwordless sign-up: code is delivered by mail, never returned by the API
   const email = 'newbie@example.com';
   const requested = await call('/api/auth/request', { method: 'POST', body: { email } });
   assert.strictEqual(requested.status, 200);
-  assert.deepStrictEqual(await requested.json(), { ok: true }, 'no code in the response by default');
+  assert.deepStrictEqual(await requested.json(), { ok: true, sentBy: 'email' }, 'no code in the response by default');
   assert.match(sentCodes.get(email), /^\d{6}$/);
 
   const wrong = await call('/api/auth/verify', { method: 'POST', body: { email, code: 'nope' } });
@@ -127,7 +137,7 @@ test('onboarding has two steps: the profile, then the parking area', async () =>
   assert.strictEqual(early.status, 409);
 
   const profile = await json('/api/me', {
-    method: 'PUT', token, body: { name: 'Two', neighborhood: 'api-hood', vehicle: { make: 'Honda', model: 'Fit' } },
+    method: 'PUT', token, body: { name: 'Two', neighborhood: 'api-hood', vehicle: { make: 'Honda', model: 'Fit' }, acceptTerms: true },
   });
   assert.strictEqual(profile.user.profileComplete, false, 'no pin yet');
   const blocked = await call('/api/spots', { method: 'POST', token, body: { mode: 'warming', pos: HERE } });
@@ -400,4 +410,136 @@ test('static app shell is served', async () => {
   assert.strictEqual(res.status, 200);
   assert.match(await res.text(), /SpotSwap/);
   assert.strictEqual((await fetch(`${base}/../etc/passwd`)).status, 404);
+});
+
+// ---------- signing in with a mobile number ----------
+
+test('sign in with a mobile number: the code goes out by text', async () => {
+  const requested = await call('/api/auth/request', { method: 'POST', body: { login: '(415) 555-0171' } });
+  assert.strictEqual(requested.status, 200);
+  assert.deepStrictEqual(await requested.json(), { ok: true, sentBy: 'text' });
+  const code = sentCodes.get('+14155550171');
+  assert.match(code, /^\d{6}$/);
+
+  const verified = await json('/api/auth/verify', { method: 'POST', body: { login: '415-555-0171', code } });
+  assert.strictEqual(verified.user.phone, '+14155550171');
+  assert.strictEqual(verified.user.email, null);
+  assert.strictEqual((await json('/api/me', { token: verified.token })).user.phone, '+14155550171');
+
+  const config = await json('/api/config');
+  assert.deepStrictEqual(config.signIn, { phone: true, defaultCountryCode: '1' });
+  assert.strictEqual(typeof config.termsVersion, 'string');
+  assert.deepStrictEqual(config.operator, { name: '', supportEmail: '' });
+
+  const bad = await call('/api/auth/request', { method: 'POST', body: { login: '555-0100' } });
+  assert.strictEqual(bad.status, 400);
+});
+
+test('a code that could not be delivered is not left usable, and the reason stays on the server', async () => {
+  const errors = [];
+  const original = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  sms.setTransport(async () => { throw new Error('provider exploded: internal-detail'); });
+  try {
+    const res = await call('/api/auth/request', { method: 'POST', body: { login: '415-555-0172' } });
+    assert.strictEqual(res.status, 502);
+    const body = await res.json();
+    assert.match(body.error, /couldn't text that number/);
+    assert.ok(!JSON.stringify(body).includes('internal-detail'));
+    assert.ok(errors.join(' ').includes('internal-detail'), 'the operator can see why');
+  } finally {
+    console.error = original;
+    sms.setTransport(async (phone, code) => sentCodes.set(phone, code));
+  }
+  // Nobody received a code, so there is no half-minute wait before trying again.
+  assert.strictEqual((await call('/api/auth/request', { method: 'POST', body: { login: '415-555-0172' } })).status, 200);
+});
+
+// ---------- the terms, reporting, blocking and the operator ----------
+
+test('a profile cannot be created without accepting the terms', async () => {
+  const token = await signIn('terms@example.com');
+  const body = { name: 'Terms', neighborhood: 'api-hood', vehicle: { make: 'Honda', model: 'Fit' } };
+  const refused = await call('/api/me', { method: 'PUT', token, body });
+  assert.strictEqual(refused.status, 400);
+  assert.strictEqual((await refused.json()).code, 'TERMS_REQUIRED');
+  assert.strictEqual((await json('/api/me', { token })).user.termsAccepted, false);
+
+  const accepted = await json('/api/me', { method: 'PUT', token, body: { ...body, acceptTerms: true } });
+  assert.strictEqual(accepted.user.termsAccepted, true);
+});
+
+test('report and block over HTTP; the operator reads the report and acts on it', async () => {
+  const hood = { neighborhood: 'safety-hood' };
+  const lee = await signUp('Lee', hood);
+  const tess = await signUp('Tess', { ...hood, pin: at(0, 1) });
+  const bea = await signUp('Bea', { ...hood, pin: at(1, 0) });
+  const { spot } = await warming(lee);
+
+  // Tess reports what she sees on the card, and separately blocks.
+  const reported = await call('/api/reports', {
+    method: 'POST', token: tess.token, body: { spotId: spot.id, reason: 'offensive', details: 'the display name' },
+  });
+  assert.strictEqual(reported.status, 201);
+  assert.deepStrictEqual(await reported.json(), { reported: true, blocked: false, name: 'Lee' });
+  assert.strictEqual((await call('/api/reports', { method: 'POST', token: tess.token, body: { spotId: spot.id } })).status, 400);
+  assert.strictEqual((await call('/api/reports', { method: 'POST', body: { spotId: spot.id, reason: 'fake' } })).status, 401);
+
+  const blocked = await call('/api/blocks', { method: 'POST', token: tess.token, body: { spotId: spot.id } });
+  assert.strictEqual(blocked.status, 201);
+  assert.deepStrictEqual((await json('/api/state', { token: tess.token })).spots, []);
+  assert.deepStrictEqual((await json('/api/me', { token: tess.token })).user.blocked, [{ userId: lee.user.id, name: 'Lee' }]);
+  assert.strictEqual((await json('/api/state', { token: bea.token })).spots.length, 1);
+
+  const unblocked = await call(`/api/blocks/${lee.user.id}`, { method: 'DELETE', token: tess.token });
+  assert.strictEqual(unblocked.status, 200);
+  assert.strictEqual((await json('/api/state', { token: tess.token })).spots.length, 1);
+
+  // The admin routes do not exist for anyone but the operator.
+  const ADMIN = process.env.ADMIN_TOKEN;
+  for (const token of [undefined, tess.token, 'guess', ADMIN.slice(0, -1)]) {
+    assert.strictEqual((await call('/api/admin/reports', { token })).status, 404);
+  }
+  const { reports } = await json('/api/admin/reports', { token: ADMIN });
+  const report = reports.find((r) => r.reporter && r.reporter.id === tess.user.id);
+  assert.strictEqual(report.reason, 'offensive');
+  assert.strictEqual(report.details, 'the display name');
+  assert.strictEqual(report.target.id, lee.user.id);
+  assert.strictEqual(report.target.email, lee.email);
+  assert.deepStrictEqual(report.seen, { name: 'Lee', car: 'Honda Civic', note: '' });
+
+  // Take the spot down, then suspend the account.
+  const removed = await call(`/api/admin/spots/${spot.id}`, { method: 'DELETE', token: ADMIN });
+  assert.strictEqual(removed.status, 200);
+  assert.strictEqual((await json('/api/state', { token: lee.token })).notice.kind, 'spot-removed');
+  assert.deepStrictEqual((await json('/api/state', { token: bea.token })).spots, []);
+
+  const suspended = await json(`/api/admin/users/${lee.user.id}/suspend`, { method: 'POST', token: ADMIN, body: { reason: 'offensive name' } });
+  assert.strictEqual(suspended.user.suspended, true);
+  const resolved = await json(`/api/admin/reports/${report.id}/resolve`, { method: 'POST', token: ADMIN, body: { resolution: 'suspended' } });
+  assert.strictEqual(resolved.report.status, 'resolved');
+  assert.strictEqual((await call('/api/admin/users/nobody/suspend', { method: 'POST', token: ADMIN, body: {} })).status, 404);
+  assert.strictEqual((await call('/api/admin/nothing', { token: ADMIN })).status, 404);
+
+  // A suspended account can see that it is suspended, sign out and delete itself. Nothing else.
+  for (const [path, options] of [
+    ['/api/state', {}],
+    ['/api/spots', { method: 'POST', body: { mode: 'warming', pos: HERE } }],
+    ['/api/requests', { method: 'POST', body: {} }],
+    ['/api/me', { method: 'PUT', body: { name: 'Lee II', neighborhood: 'safety-hood', vehicle: { make: 'Honda', model: 'Fit' } } }],
+    ['/api/reports', { method: 'POST', body: { spotId: spot.id, reason: 'other' } }],
+    ['/api/stream-ticket', { method: 'POST', body: {} }],
+  ]) {
+    const res = await call(path, { ...options, token: lee.token });
+    assert.strictEqual(res.status, 403, path);
+    assert.strictEqual((await res.json()).code, 'SUSPENDED', path);
+  }
+  assert.strictEqual((await json('/api/me', { token: lee.token })).user.suspended, true);
+
+  const lifted = await json(`/api/admin/users/${lee.user.id}/unsuspend`, { method: 'POST', token: ADMIN, body: {} });
+  assert.strictEqual(lifted.user.suspended, false);
+  assert.strictEqual((await call('/api/state', { token: lee.token })).status, 200);
+
+  await call(`/api/admin/users/${lee.user.id}/suspend`, { method: 'POST', token: ADMIN, body: {} });
+  assert.strictEqual((await call('/api/me', { method: 'DELETE', token: lee.token })).status, 200, 'and it can still delete itself');
 });

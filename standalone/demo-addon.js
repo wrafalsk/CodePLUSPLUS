@@ -25,6 +25,10 @@
     'which sees the area you look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
     'different email to be a second real person.'));
 
+  // The terms and privacy pages are served by the real server. A file has
+  // nowhere to serve them from, so here their names are just words.
+  for (const link of document.querySelectorAll('.legal a[href^="/"]')) link.replaceWith(link.textContent);
+
   // ---------- a sample place, instead of your real location ----------
 
   const sample = document.createElement('button');

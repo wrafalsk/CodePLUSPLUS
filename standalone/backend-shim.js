@@ -70,7 +70,15 @@
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(DB_KEY));
-      if (saved && saved.users && saved.requests) return saved;
+      // Data from an earlier copy of this file is brought up to date, not thrown away.
+      if (saved && saved.users && saved.requests) {
+        const state = coreModule.upgradeState(saved);
+        // The made-up neighbors don't read terms; treat them as having agreed.
+        for (const user of Object.values(state.users)) {
+          if (user.bot && !user.acceptedTerms) user.acceptedTerms = { version: core.config.termsVersion, at: Date.now() };
+        }
+        return state;
+      }
     } catch {
       /* start fresh */
     }
@@ -162,7 +170,12 @@
     const bot = {
       id: `bot-${uid()}`,
       bot: true,
-      email: '',
+      email: null,
+      phone: null,
+      acceptedTerms: { version: core.config.termsVersion, at: Date.now() },
+      blocked: [],
+      lastBuddy: null,
+      suspended: null,
       name: pick(NAMES),
       neighborhood: near.neighborhood,
       vehicle: vehicles.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),

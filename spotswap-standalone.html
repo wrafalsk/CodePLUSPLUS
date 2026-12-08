@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1d4ed8">
+  <meta name="description" content="Neighborhood street-parking handoffs — know when a spot is opening up.">
   <title>SpotSwap — standalone demo</title>
   <style>
 .maplibregl-map{font:12px/20px Helvetica Neue,Arial,Helvetica,sans-serif;overflow:hidden;position:relative;-webkit-tap-highlight-color:rgb(0 0 0/0)}.maplibregl-canvas{left:0;position:absolute;top:0}.maplibregl-map:fullscreen{height:100%;width:100%}.maplibregl-ctrl-group button.maplibregl-ctrl-compass{touch-action:none}.maplibregl-canvas-container.maplibregl-interactive,.maplibregl-ctrl-group button.maplibregl-ctrl-compass{cursor:grab;-webkit-user-select:none;-moz-user-select:none;user-select:none}.maplibregl-canvas-container.maplibregl-interactive.maplibregl-track-pointer{cursor:pointer}.maplibregl-canvas-container.maplibregl-interactive:active,.maplibregl-ctrl-group button.maplibregl-ctrl-compass:active{cursor:grabbing}.maplibregl-canvas-container.maplibregl-touch-zoom-rotate,.maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas{touch-action:pan-x pan-y}.maplibregl-canvas-container.maplibregl-touch-drag-pan,.maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas{touch-action:pinch-zoom}.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan,.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas{touch-action:none}.maplibregl-canvas-container.maplibregl-touch-drag-pan.maplibregl-cooperative-gestures,.maplibregl-canvas-container.maplibregl-touch-drag-pan.maplibregl-cooperative-gestures .maplibregl-canvas{touch-action:pan-x pan-y}.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right,.maplibregl-ctrl-top-left,.maplibregl-ctrl-top-right{pointer-events:none;position:absolute;z-index:2}.maplibregl-ctrl-top-left{left:0;top:0}.maplibregl-ctrl-top-right{right:0;top:0}.maplibregl-ctrl-bottom-left{bottom:0;left:0}.maplibregl-ctrl-bottom-right{bottom:0;right:0}.maplibregl-ctrl{clear:both;pointer-events:auto;transform:translate(0)}.maplibregl-ctrl-top-left .maplibregl-ctrl{float:left;margin:10px 0 0 10px}.maplibregl-ctrl-top-right .maplibregl-ctrl{float:right;margin:10px 10px 0 0}.maplibregl-ctrl-bottom-left .maplibregl-ctrl{float:left;margin:0 0 10px 10px}.maplibregl-ctrl-bottom-right .maplibregl-ctrl{float:right;margin:0 10px 10px 0}.maplibregl-ctrl-group{background:#fff;border-radius:4px}.maplibregl-ctrl-group:not(:empty){box-shadow:0 0 0 2px rgba(0,0,0,.1)}@media (forced-colors:active){.maplibregl-ctrl-group:not(:empty){box-shadow:0 0 0 2px ButtonText}}.maplibregl-ctrl-group button{background-color:transparent;border:0;box-sizing:border-box;cursor:pointer;display:block;height:29px;outline:none;padding:0;width:29px}.maplibregl-ctrl-group button+button{border-top:1px solid #ddd}.maplibregl-ctrl button .maplibregl-ctrl-icon{background-position:50%;background-repeat:no-repeat;display:block;height:100%;width:100%}@media (forced-colors:active){.maplibregl-ctrl-icon{background-color:transparent}.maplibregl-ctrl-group button+button{border-top:1px solid ButtonText}}.maplibregl-ctrl button::-moz-focus-inner{border:0;padding:0}.maplibregl-ctrl-attrib-button:focus,.maplibregl-ctrl-group button:focus{box-shadow:0 0 2px 2px #0096ff}.maplibregl-ctrl button:disabled{cursor:not-allowed}.maplibregl-ctrl button:disabled .maplibregl-ctrl-icon{opacity:.25}@media (hover:hover){.maplibregl-ctrl button:not(:disabled):hover{background-color:rgba(0,0,0,.05)}}.maplibregl-ctrl button:not(:disabled):active{background-color:rgba(0,0,0,.05)}.maplibregl-ctrl-group button:focus:focus-visible{box-shadow:0 0 2px 2px #0096ff}.maplibregl-ctrl-group button:focus:not(:focus-visible){box-shadow:none}.maplibregl-ctrl-group button:focus:first-child{border-radius:4px 4px 0 0}.maplibregl-ctrl-group button:focus:last-child{border-radius:0 0 4px 4px}.maplibregl-ctrl-group button:focus:only-child{border-radius:inherit}.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23333' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23333' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E")}@media (forced-colors:active){.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E")}}@media (forced-colors:active) and (prefers-color-scheme:light){.maplibregl-ctrl button.maplibregl-ctrl-zoom-out .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M10 13c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h9c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-zoom-in .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M14.5 8.5c-.75 0-1.5.75-1.5 1.5v3h-3c-.75 0-1.5.75-1.5 1.5S9.25 16 10 16h3v3c0 .75.75 1.5 1.5 1.5S16 19.75 16 19v-3h3c.75 0 1.5-.75 1.5-1.5S19.75 13 19 13h-3v-3c0-.75-.75-1.5-1.5-1.5'/%3E%3C/svg%3E")}}.maplibregl-ctrl button.maplibregl-ctrl-fullscreen .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23333' viewBox='0 0 29 29'%3E%3Cpath d='M24 16v5.5c0 1.75-.75 2.5-2.5 2.5H16v-1l3-1.5-4-5.5 1-1 5.5 4 1.5-3zM6 16l1.5 3 5.5-4 1 1-4 5.5 3 1.5v1H7.5C5.75 24 5 23.25 5 21.5V16zm7-11v1l-3 1.5 4 5.5-1 1-5.5-4L6 13H5V7.5C5 5.75 5.75 5 7.5 5zm11 2.5c0-1.75-.75-2.5-2.5-2.5H16v1l3 1.5-4 5.5 1 1 5.5-4 1.5 3h1z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-shrink .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M18.5 16c-1.75 0-2.5.75-2.5 2.5V24h1l1.5-3 5.5 4 1-1-4-5.5 3-1.5v-1zM13 18.5c0-1.75-.75-2.5-2.5-2.5H5v1l3 1.5L4 24l1 1 5.5-4 1.5 3h1zm3-8c0 1.75.75 2.5 2.5 2.5H24v-1l-3-1.5L25 5l-1-1-5.5 4L17 5h-1zM10.5 13c1.75 0 2.5-.75 2.5-2.5V5h-1l-1.5 3L5 4 4 5l4 5.5L5 12v1z'/%3E%3C/svg%3E")}@media (forced-colors:active){.maplibregl-ctrl button.maplibregl-ctrl-fullscreen .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 29 29'%3E%3Cpath d='M24 16v5.5c0 1.75-.75 2.5-2.5 2.5H16v-1l3-1.5-4-5.5 1-1 5.5 4 1.5-3zM6 16l1.5 3 5.5-4 1 1-4 5.5 3 1.5v1H7.5C5.75 24 5 23.25 5 21.5V16zm7-11v1l-3 1.5 4 5.5-1 1-5.5-4L6 13H5V7.5C5 5.75 5.75 5 7.5 5zm11 2.5c0-1.75-.75-2.5-2.5-2.5H16v1l3 1.5-4 5.5 1 1 5.5-4 1.5 3h1z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-shrink .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 29 29'%3E%3Cpath d='M18.5 16c-1.75 0-2.5.75-2.5 2.5V24h1l1.5-3 5.5 4 1-1-4-5.5 3-1.5v-1zM13 18.5c0-1.75-.75-2.5-2.5-2.5H5v1l3 1.5L4 24l1 1 5.5-4 1.5 3h1zm3-8c0 1.75.75 2.5 2.5 2.5H24v-1l-3-1.5L25 5l-1-1-5.5 4L17 5h-1zM10.5 13c1.75 0 2.5-.75 2.5-2.5V5h-1l-1.5 3L5 4 4 5l4 5.5L5 12v1z'/%3E%3C/svg%3E")}}@media (forced-colors:active) and (prefers-color-scheme:light){.maplibregl-ctrl button.maplibregl-ctrl-fullscreen .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M24 16v5.5c0 1.75-.75 2.5-2.5 2.5H16v-1l3-1.5-4-5.5 1-1 5.5 4 1.5-3zM6 16l1.5 3 5.5-4 1 1-4 5.5 3 1.5v1H7.5C5.75 24 5 23.25 5 21.5V16zm7-11v1l-3 1.5 4 5.5-1 1-5.5-4L6 13H5V7.5C5 5.75 5.75 5 7.5 5zm11 2.5c0-1.75-.75-2.5-2.5-2.5H16v1l3 1.5-4 5.5 1 1 5.5-4 1.5 3h1z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-shrink .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='M18.5 16c-1.75 0-2.5.75-2.5 2.5V24h1l1.5-3 5.5 4 1-1-4-5.5 3-1.5v-1zM13 18.5c0-1.75-.75-2.5-2.5-2.5H5v1l3 1.5L4 24l1 1 5.5-4 1.5 3h1zm3-8c0 1.75.75 2.5 2.5 2.5H24v-1l-3-1.5L25 5l-1-1-5.5 4L17 5h-1zM10.5 13c1.75 0 2.5-.75 2.5-2.5V5h-1l-1.5 3L5 4 4 5l4 5.5L5 12v1z'/%3E%3C/svg%3E")}}.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23333' viewBox='0 0 29 29'%3E%3Cpath d='m10.5 14 4-8 4 8z'/%3E%3Cpath fill='%23ccc' d='m10.5 16 4 8 4-8z'/%3E%3C/svg%3E")}@media (forced-colors:active){.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 29 29'%3E%3Cpath d='m10.5 14 4-8 4 8z'/%3E%3Cpath fill='%23ccc' d='m10.5 16 4 8 4-8z'/%3E%3C/svg%3E")}}@media (forced-colors:active) and (prefers-color-scheme:light){.maplibregl-ctrl button.maplibregl-ctrl-compass .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 29 29'%3E%3Cpath d='m10.5 14 4-8 4 8z'/%3E%3Cpath fill='%23ccc' d='m10.5 16 4 8 4-8z'/%3E%3C/svg%3E")}}.maplibregl-ctrl button.maplibregl-ctrl-globe .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%23333' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='8.5'/%3E%3Cpath d='M17.5 11c0 4.819-3.02 8.5-6.5 8.5S4.5 15.819 4.5 11 7.52 2.5 11 2.5s6.5 3.681 6.5 8.5Z'/%3E%3Cpath d='M13.5 11c0 2.447-.331 4.64-.853 6.206-.262.785-.562 1.384-.872 1.777-.314.399-.58.517-.775.517s-.461-.118-.775-.517c-.31-.393-.61-.992-.872-1.777C8.831 15.64 8.5 13.446 8.5 11s.331-4.64.853-6.206c.262-.785.562-1.384.872-1.777.314-.399.58-.517.775-.517s.461.118.775.517c.31.393.61.992.872 1.777.522 1.565.853 3.76.853 6.206Z'/%3E%3Cpath d='M11 7.5c-1.909 0-3.622-.166-4.845-.428-.616-.132-1.08-.283-1.379-.434a1.3 1.3 0 0 1-.224-.138q.07-.058.224-.138c.299-.151.763-.302 1.379-.434C7.378 5.666 9.091 5.5 11 5.5s3.622.166 4.845.428c.616.132 1.08.283 1.379.434.105.053.177.1.224.138q-.07.058-.224.138c-.299.151-.763.302-1.379.434-1.223.262-2.936.428-4.845.428ZM4.486 6.436ZM11 16.5c-1.909 0-3.622-.166-4.845-.428-.616-.132-1.08-.283-1.379-.434a1.3 1.3 0 0 1-.224-.138 1.3 1.3 0 0 1 .224-.138c.299-.151.763-.302 1.379-.434C7.378 14.666 9.091 14.5 11 14.5s3.622.166 4.845.428c.616.132 1.08.283 1.379.434.105.053.177.1.224.138a1.3 1.3 0 0 1-.224.138c-.299.151-.763.302-1.379.434-1.223.262-2.936.428-4.845.428Zm-6.514-1.064ZM11 12.5c-2.46 0-4.672-.222-6.255-.574-.796-.177-1.406-.38-1.805-.59a1.5 1.5 0 0 1-.39-.272.3.3 0 0 1-.047-.064.3.3 0 0 1 .048-.064c.066-.073.189-.167.389-.272.399-.21 1.009-.413 1.805-.59C6.328 9.722 8.54 9.5 11 9.5s4.672.222 6.256.574c.795.177 1.405.38 1.804.59.2.105.323.2.39.272a.3.3 0 0 1 .047.064.3.3 0 0 1-.048.064 1.4 1.4 0 0 1-.389.272c-.399.21-1.009.413-1.804.59-1.584.352-3.796.574-6.256.574Zm-8.501-1.51v.002zm0 .018v.002zm17.002.002v-.002zm0-.018v-.002z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-globe-enabled .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='none' stroke='%2333b5e5' viewBox='0 0 22 22'%3E%3Ccircle cx='11' cy='11' r='8.5'/%3E%3Cpath d='M17.5 11c0 4.819-3.02 8.5-6.5 8.5S4.5 15.819 4.5 11 7.52 2.5 11 2.5s6.5 3.681 6.5 8.5Z'/%3E%3Cpath d='M13.5 11c0 2.447-.331 4.64-.853 6.206-.262.785-.562 1.384-.872 1.777-.314.399-.58.517-.775.517s-.461-.118-.775-.517c-.31-.393-.61-.992-.872-1.777C8.831 15.64 8.5 13.446 8.5 11s.331-4.64.853-6.206c.262-.785.562-1.384.872-1.777.314-.399.58-.517.775-.517s.461.118.775.517c.31.393.61.992.872 1.777.522 1.565.853 3.76.853 6.206Z'/%3E%3Cpath d='M11 7.5c-1.909 0-3.622-.166-4.845-.428-.616-.132-1.08-.283-1.379-.434a1.3 1.3 0 0 1-.224-.138q.07-.058.224-.138c.299-.151.763-.302 1.379-.434C7.378 5.666 9.091 5.5 11 5.5s3.622.166 4.845.428c.616.132 1.08.283 1.379.434.105.053.177.1.224.138q-.07.058-.224.138c-.299.151-.763.302-1.379.434-1.223.262-2.936.428-4.845.428ZM4.486 6.436ZM11 16.5c-1.909 0-3.622-.166-4.845-.428-.616-.132-1.08-.283-1.379-.434a1.3 1.3 0 0 1-.224-.138 1.3 1.3 0 0 1 .224-.138c.299-.151.763-.302 1.379-.434C7.378 14.666 9.091 14.5 11 14.5s3.622.166 4.845.428c.616.132 1.08.283 1.379.434.105.053.177.1.224.138a1.3 1.3 0 0 1-.224.138c-.299.151-.763.302-1.379.434-1.223.262-2.936.428-4.845.428Zm-6.514-1.064ZM11 12.5c-2.46 0-4.672-.222-6.255-.574-.796-.177-1.406-.38-1.805-.59a1.5 1.5 0 0 1-.39-.272.3.3 0 0 1-.047-.064.3.3 0 0 1 .048-.064c.066-.073.189-.167.389-.272.399-.21 1.009-.413 1.805-.59C6.328 9.722 8.54 9.5 11 9.5s4.672.222 6.256.574c.795.177 1.405.38 1.804.59.2.105.323.2.39.272a.3.3 0 0 1 .047.064.3.3 0 0 1-.048.064 1.4 1.4 0 0 1-.389.272c-.399.21-1.009.413-1.804.59-1.584.352-3.796.574-6.256.574Zm-8.501-1.51v.002zm0 .018v.002zm17.002.002v-.002zm0-.018v-.002z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-terrain .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='%23333' viewBox='0 0 22 22'%3E%3Cpath d='m1.754 13.406 4.453-4.851 3.09 3.09 3.281 3.277.969-.969-3.309-3.312 3.844-4.121 6.148 6.886h1.082v-.855l-7.207-8.07-4.84 5.187L6.169 6.57l-5.48 5.965v.871ZM.688 16.844h20.625v1.375H.688Zm0 0'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-terrain-enabled .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22' fill='%2333b5e5' viewBox='0 0 22 22'%3E%3Cpath d='m1.754 13.406 4.453-4.851 3.09 3.09 3.281 3.277.969-.969-3.309-3.312 3.844-4.121 6.148 6.886h1.082v-.855l-7.207-8.07-4.84 5.187L6.169 6.57l-5.48 5.965v.871ZM.688 16.844h20.625v1.375H.688Zm0 0'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23333' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate:disabled .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23aaa' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3Cpath fill='red' d='m14 5 1 1-9 9-1-1z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%2333b5e5' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active-error .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23e58978' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-background .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%2333b5e5' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-background-error .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23e54e33' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-waiting .maplibregl-ctrl-icon{animation:maplibregl-spin 2s linear infinite}@media (forced-colors:active){.maplibregl-ctrl button.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23fff' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate:disabled .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23999' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3Cpath fill='red' d='m14 5 1 1-9 9-1-1z'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%2333b5e5' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-active-error .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23e58978' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-background .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%2333b5e5' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate.maplibregl-ctrl-geolocate-background-error .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23e54e33' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3C/svg%3E")}}@media (forced-colors:active) and (prefers-color-scheme:light){.maplibregl-ctrl button.maplibregl-ctrl-geolocate .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3C/svg%3E")}.maplibregl-ctrl button.maplibregl-ctrl-geolocate:disabled .maplibregl-ctrl-icon{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='29' height='29' fill='%23666' viewBox='0 0 20 20'%3E%3Cpath d='M10 4C9 4 9 5 9 5v.1A5 5 0 0 0 5.1 9H5s-1 0-1 1 1 1 1 1h.1A5 5 0 0 0 9 14.9v.1s0 1 1 1 1-1 1-1v-.1a5 5 0 0 0 3.9-3.9h.1s1 0 1-1-1-1-1-1h-.1A5 5 0 0 0 11 5.1V5s0-1-1-1m0 2.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 1 1 0-7'/%3E%3Ccircle cx='10' cy='10' r='2'/%3E%3Cpath fill='red' d='m14 5 1 1-9 9-1-1z'/%3E%3C/svg%3E")}}@keyframes maplibregl-spin{0%{transform:rotate(0deg)}to{transform:rotate(1turn)}}a.maplibregl-ctrl-logo{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='23' fill='none'%3E%3Cpath fill='%23000' fill-opacity='.4' fill-rule='evenodd' d='M17.408 16.796h-1.827l2.501-12.095h.198l3.324 6.533.988 2.19.988-2.19 3.258-6.533h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.929 5.644h-.098l-2.914-5.644-.757-1.71-.345 1.71zm1.958-3.42-.726 3.663a1.255 1.255 0 0 1-1.232 1.011h-1.827a1.255 1.255 0 0 1-1.229-1.509l2.501-12.095a1.255 1.255 0 0 1 1.23-1.001h.197a1.25 1.25 0 0 1 1.12.685l3.19 6.273 3.125-6.263a1.25 1.25 0 0 1 1.123-.695h.181a1.255 1.255 0 0 1 1.227.991l1.443 6.71a5 5 0 0 1 .314-.787l.009-.016a4.6 4.6 0 0 1 1.777-1.887c.782-.46 1.668-.667 2.611-.667a4.6 4.6 0 0 1 1.7.32l.306.134c.21-.16.474-.256.759-.256h1.694a1.255 1.255 0 0 1 1.212.925 1.255 1.255 0 0 1 1.212-.925h1.711c.284 0 .545.094.755.252.613-.3 1.312-.45 2.075-.45 1.356 0 2.557.445 3.482 1.4q.47.48.763 1.064V4.701a1.255 1.255 0 0 1 1.255-1.255h1.86A1.255 1.255 0 0 1 54.44 4.7v9.194h2.217c.19 0 .37.043.532.118v-4.77c0-.356.147-.678.385-.906a2.42 2.42 0 0 1-.682-1.71c0-.665.267-1.253.735-1.7a2.45 2.45 0 0 1 1.722-.674 2.43 2.43 0 0 1 1.705.675q.318.302.504.683V4.7a1.255 1.255 0 0 1 1.255-1.255h1.744A1.255 1.255 0 0 1 65.812 4.7v3.335a4.8 4.8 0 0 1 1.526-.246c.938 0 1.817.214 2.59.69a4.47 4.47 0 0 1 1.67 1.743v-.98a1.255 1.255 0 0 1 1.256-1.256h1.777c.233 0 .451.064.639.174a3.4 3.4 0 0 1 1.567-.372c.346 0 .861.02 1.285.232a1.25 1.25 0 0 1 .689 1.004 4.7 4.7 0 0 1 .853-.588c.795-.44 1.675-.647 2.61-.647 1.385 0 2.65.39 3.525 1.396.836.938 1.168 2.173 1.168 3.528q-.001.515-.056 1.051a1.255 1.255 0 0 1-.947 1.09l.408.952a1.255 1.255 0 0 1-.477 1.552c-.418.268-.92.463-1.458.612-.613.171-1.304.244-2.049.244-1.06 0-2.043-.207-2.886-.698l-.015-.008c-.798-.48-1.419-1.135-1.818-1.963l-.004-.008a5.8 5.8 0 0 1-.548-2.512q0-.429.053-.843a1.3 1.3 0 0 1-.333-.086l-.166-.004c-.223 0-.426.062-.643.228-.03.024-.142.139-.142.59v3.883a1.255 1.255 0 0 1-1.256 1.256h-1.777a1.255 1.255 0 0 1-1.256-1.256V15.69l-.032.057a4.8 4.8 0 0 1-1.86 1.833 5.04 5.04 0 0 1-2.484.634 4.5 4.5 0 0 1-1.935-.424 1.25 1.25 0 0 1-.764.258h-1.71a1.255 1.255 0 0 1-1.256-1.255V7.687a2.4 2.4 0 0 1-.428.625c.253.23.412.561.412.93v7.553a1.255 1.255 0 0 1-1.256 1.255h-1.843a1.25 1.25 0 0 1-.894-.373c-.228.23-.544.373-.894.373H51.32a1.255 1.255 0 0 1-1.256-1.255v-1.251l-.061.117a4.7 4.7 0 0 1-1.782 1.884 4.77 4.77 0 0 1-2.485.67 5.6 5.6 0 0 1-1.485-.188l.009 2.764a1.255 1.255 0 0 1-1.255 1.259h-1.729a1.255 1.255 0 0 1-1.255-1.255v-3.537a1.255 1.255 0 0 1-1.167.793h-1.679a1.25 1.25 0 0 1-.77-.263 4.5 4.5 0 0 1-1.945.429c-.885 0-1.724-.21-2.495-.632l-.017-.01a5 5 0 0 1-1.081-.836 1.255 1.255 0 0 1-1.254 1.312h-1.81a1.255 1.255 0 0 1-1.228-.99l-.782-3.625-2.044 3.939a1.25 1.25 0 0 1-1.115.676h-.098a1.25 1.25 0 0 1-1.116-.68l-2.061-3.994zM35.92 16.63l.207-.114.223-.15q.493-.356.735-.785l.061-.118.033 1.332h1.678V9.242h-1.694l-.033 1.267q-.133-.329-.526-.658l-.032-.028a3.2 3.2 0 0 0-.668-.428l-.27-.12a3.3 3.3 0 0 0-1.235-.23q-1.136-.001-1.974.493a3.36 3.36 0 0 0-1.3 1.382q-.445.89-.444 2.074 0 1.2.51 2.107a3.8 3.8 0 0 0 1.382 1.381 3.9 3.9 0 0 0 1.893.477q.795 0 1.455-.33zm-2.789-5.38q-.576.675-.575 1.762 0 1.102.559 1.794.576.675 1.645.675a2.25 2.25 0 0 0 .934-.19 2.2 2.2 0 0 0 .468-.29l.178-.161a2.2 2.2 0 0 0 .397-.561q.244-.5.244-1.15v-.115q0-.708-.296-1.267l-.043-.077a2.2 2.2 0 0 0-.633-.709l-.13-.086-.047-.028a2.1 2.1 0 0 0-1.073-.285q-1.052 0-1.629.692zm2.316 2.706c.163-.17.28-.407.28-.83v-.114c0-.292-.06-.508-.15-.68a.96.96 0 0 0-.353-.389.85.85 0 0 0-.464-.127c-.4 0-.56.114-.664.239l-.01.012c-.148.174-.275.45-.275.945 0 .506.122.801.27.99.097.11.266.224.68.224.303 0 .504-.09.687-.269zm7.545 1.705a2.6 2.6 0 0 0 .331.423q.319.33.755.548l.173.074q.65.255 1.49.255 1.02 0 1.844-.493a3.45 3.45 0 0 0 1.316-1.4q.493-.904.493-2.089 0-1.909-.988-2.913-.988-1.02-2.584-1.02-.898 0-1.575.347a3 3 0 0 0-.415.262l-.199.166a3.4 3.4 0 0 0-.64.82V9.242h-1.712v11.553h1.729l-.017-5.134zm.53-1.138q.206.29.48.5l.155.11.053.034q.51.296 1.119.297 1.07 0 1.645-.675.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.435 0-.835.16a2 2 0 0 0-.284.136 2 2 0 0 0-.363.254 2.2 2.2 0 0 0-.46.569l-.082.162a2.6 2.6 0 0 0-.213 1.072v.115q0 .707.296 1.267l.135.211zm.964-.818a1.1 1.1 0 0 0 .367.385.94.94 0 0 0 .476.118c.423 0 .59-.117.687-.23.159-.194.28-.478.28-.95 0-.53-.133-.8-.266-.952l-.021-.025c-.078-.094-.231-.221-.68-.221a1 1 0 0 0-.503.135l-.012.007a.86.86 0 0 0-.335.343c-.073.133-.132.324-.132.614v.115a1.4 1.4 0 0 0 .14.66zm15.7-6.222q.347-.346.346-.856a1.05 1.05 0 0 0-.345-.79 1.18 1.18 0 0 0-.84-.329q-.51 0-.855.33a1.05 1.05 0 0 0-.346.79q0 .51.346.855.345.346.856.346.51 0 .839-.346zm4.337 9.314.033-1.332q.191.403.59.747l.098.081a4 4 0 0 0 .316.224l.223.122a3.2 3.2 0 0 0 1.44.322 3.8 3.8 0 0 0 1.875-.477 3.5 3.5 0 0 0 1.382-1.366q.527-.89.526-2.09 0-1.184-.444-2.073a3.24 3.24 0 0 0-1.283-1.399q-.823-.51-1.942-.51a3.5 3.5 0 0 0-1.527.344l-.086.043-.165.09a3 3 0 0 0-.33.214q-.432.315-.656.707a2 2 0 0 0-.099.198l.082-1.283V4.701h-1.744v12.095zm.473-2.509a2.5 2.5 0 0 0 .566.7q.117.098.245.18l.144.08a2.1 2.1 0 0 0 .975.232q1.07 0 1.645-.675.576-.69.576-1.778 0-1.102-.576-1.777-.56-.691-1.645-.692a2.2 2.2 0 0 0-1.015.235q-.22.113-.415.282l-.15.142a2.1 2.1 0 0 0-.42.594q-.223.479-.223 1.1v.115q0 .705.293 1.26zm2.616-.293c.157-.191.28-.479.28-.967 0-.51-.13-.79-.276-.961l-.021-.026c-.082-.1-.232-.225-.67-.225a.87.87 0 0 0-.681.279l-.012.011c-.154.155-.274.38-.274.807v.115c0 .285.057.499.144.669a1.1 1.1 0 0 0 .367.405c.137.082.28.123.455.123.423 0 .59-.118.686-.23zm8.266-3.013q.345-.13.724-.14l.069-.002q.493 0 .642.099l.247-1.794q-.196-.099-.717-.099a2.3 2.3 0 0 0-.545.063 2 2 0 0 0-.411.148 2.2 2.2 0 0 0-.4.249 2.5 2.5 0 0 0-.485.499 2.7 2.7 0 0 0-.32.581l-.05.137v-1.48h-1.778v7.553h1.777v-3.884q0-.546.159-.943a1.5 1.5 0 0 1 .466-.636 2.5 2.5 0 0 1 .399-.253 2 2 0 0 1 .224-.099zm9.784 2.656.05-.922q0-1.743-.856-2.698-.838-.97-2.584-.97-1.119-.001-2.007.493a3.46 3.46 0 0 0-1.4 1.382q-.493.906-.493 2.106 0 1.07.428 1.975.428.89 1.332 1.432.906.526 2.255.526.973 0 1.668-.185l.044-.012.135-.04q.613-.184.984-.421l-.542-1.267q-.3.162-.642.274l-.297.087q-.51.131-1.3.131-.954 0-1.497-.444a1.6 1.6 0 0 1-.192-.193q-.366-.44-.512-1.234l-.004-.021zm-5.427-1.256-.003.022h3.752v-.138q-.011-.727-.288-1.118a1 1 0 0 0-.156-.176q-.46-.428-1.316-.428-.986 0-1.494.604-.379.45-.494 1.234zm-27.053 2.77V4.7h-1.86v12.095h5.333V15.15zm7.103-5.908v7.553h-1.843V9.242h1.843z'/%3E%3Cpath fill='%23fff' d='m19.63 11.151-.757-1.71-.345 1.71-1.12 5.644h-1.827L18.083 4.7h.197l3.325 6.533.988 2.19.988-2.19L26.839 4.7h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.93 5.644h-.098l-2.913-5.644zm14.836 5.81q-1.02 0-1.893-.478a3.8 3.8 0 0 1-1.381-1.382q-.51-.906-.51-2.106 0-1.185.444-2.074a3.36 3.36 0 0 1 1.3-1.382q.839-.494 1.974-.494a3.3 3.3 0 0 1 1.234.231 3.3 3.3 0 0 1 .97.575q.396.33.527.659l.033-1.267h1.694v7.553H37.18l-.033-1.332q-.279.593-1.02 1.053a3.17 3.17 0 0 1-1.662.444zm.296-1.482q.938 0 1.58-.642.642-.66.642-1.711v-.115q0-.708-.296-1.267a2.2 2.2 0 0 0-.807-.872 2.1 2.1 0 0 0-1.119-.313q-1.053 0-1.629.692-.575.675-.575 1.76 0 1.103.559 1.795.577.675 1.645.675zm6.521-6.237h1.711v1.4q.906-1.597 2.83-1.597 1.596 0 2.584 1.02.988 1.005.988 2.914 0 1.185-.493 2.09a3.46 3.46 0 0 1-1.316 1.399 3.5 3.5 0 0 1-1.844.493q-.954 0-1.662-.329a2.67 2.67 0 0 1-1.086-.97l.017 5.134h-1.728zm4.048 6.22q1.07 0 1.645-.674.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.592 0-1.12.296-.51.28-.822.823-.296.527-.296 1.234v.115q0 .708.296 1.267.313.543.823.855.51.296 1.119.297z'/%3E%3Cpath fill='%23e1e3e9' d='M51.325 4.7h1.86v10.45h3.473v1.646h-5.333zm7.12 4.542h1.843v7.553h-1.843zm.905-1.415a1.16 1.16 0 0 1-.856-.346 1.17 1.17 0 0 1-.346-.856 1.05 1.05 0 0 1 .346-.79q.346-.329.856-.329.494 0 .839.33a1.05 1.05 0 0 1 .345.79 1.16 1.16 0 0 1-.345.855q-.33.346-.84.346zm7.875 9.133a3.17 3.17 0 0 1-1.662-.444q-.723-.46-1.004-1.053l-.033 1.332h-1.71V4.701h1.743v4.657l-.082 1.283q.279-.658 1.086-1.119a3.5 3.5 0 0 1 1.778-.477q1.119 0 1.942.51a3.24 3.24 0 0 1 1.283 1.4q.445.888.444 2.072 0 1.201-.526 2.09a3.5 3.5 0 0 1-1.382 1.366 3.8 3.8 0 0 1-1.876.477zm-.296-1.481q1.069 0 1.645-.675.577-.69.577-1.778 0-1.102-.577-1.776-.56-.691-1.645-.692a2.12 2.12 0 0 0-1.58.659q-.642.641-.642 1.694v.115q0 .71.296 1.267a2.4 2.4 0 0 0 .807.872 2.1 2.1 0 0 0 1.119.313zm5.927-6.237h1.777v1.481q.263-.757.856-1.217a2.14 2.14 0 0 1 1.349-.46q.527 0 .724.098l-.247 1.794q-.149-.099-.642-.099-.774 0-1.416.494-.626.493-.626 1.58v3.883h-1.777V9.242zm9.534 7.718q-1.35 0-2.255-.526-.904-.543-1.332-1.432a4.6 4.6 0 0 1-.428-1.975q0-1.2.493-2.106a3.46 3.46 0 0 1 1.4-1.382q.889-.495 2.007-.494 1.744 0 2.584.97.855.956.856 2.7 0 .444-.05.92h-5.43q.18 1.005.708 1.45.542.443 1.497.443.79 0 1.3-.131a4 4 0 0 0 .938-.362l.542 1.267q-.411.263-1.119.46-.708.198-1.711.197zm1.596-4.558q.016-1.02-.444-1.432-.46-.428-1.316-.428-1.728 0-1.991 1.86z'/%3E%3Cpath d='M5.074 15.948a.484.657 0 0 0-.486.659v1.84a.484.657 0 0 0 .486.659h4.101a.484.657 0 0 0 .486-.659v-1.84a.484.657 0 0 0-.486-.659zm3.56 1.16H5.617v.838h3.017z' style='fill:%23fff;fill-rule:evenodd;stroke-width:1.03600001'/%3E%3Cg style='stroke-width:1.12603545'%3E%3Cpath d='M-9.408-1.416c-3.833-.025-7.056 2.912-7.08 6.615-.02 3.08 1.653 4.832 3.107 6.268.903.892 1.721 1.74 2.32 2.902l-.525-.004c-.543-.003-.992.304-1.24.639a1.87 1.87 0 0 0-.362 1.121l-.011 1.877c-.003.402.104.787.347 1.125.244.338.688.653 1.23.656l4.142.028c.542.003.99-.306 1.238-.641a1.87 1.87 0 0 0 .363-1.121l.012-1.875a1.87 1.87 0 0 0-.348-1.127c-.243-.338-.688-.653-1.23-.656l-.518-.004c.597-1.145 1.425-1.983 2.348-2.87 1.473-1.414 3.18-3.149 3.2-6.226-.016-3.59-2.923-6.684-6.993-6.707m-.006 1.1v.002c3.274.02 5.92 2.532 5.9 5.6-.017 2.706-1.39 4.026-2.863 5.44-1.034.994-2.118 2.033-2.814 3.633-.018.041-.052.055-.075.065q-.013.004-.02.01a.34.34 0 0 1-.226.084.34.34 0 0 1-.224-.086l-.092-.077c-.699-1.615-1.768-2.669-2.781-3.67-1.454-1.435-2.797-2.762-2.78-5.478.02-3.067 2.7-5.545 5.975-5.523m-.02 2.826c-1.62-.01-2.944 1.315-2.955 2.96-.01 1.646 1.295 2.988 2.916 2.999h.002c1.621.01 2.943-1.316 2.953-2.961.011-1.646-1.294-2.988-2.916-2.998m-.005 1.1c1.017.006 1.829.83 1.822 1.89s-.83 1.874-1.848 1.867c-1.018-.006-1.829-.83-1.822-1.89s.83-1.874 1.848-1.868m-2.155 11.857 4.14.025c.271.002.49.305.487.676l-.013 1.875c-.003.37-.224.67-.495.668l-4.14-.025c-.27-.002-.487-.306-.485-.676l.012-1.875c.003-.37.224-.67.494-.668' style='color:%23000;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;font-size:medium;line-height:normal;font-family:sans-serif;font-variant-ligatures:normal;font-variant-position:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-alternates:normal;font-feature-settings:normal;text-indent:0;text-align:start;text-decoration:none;text-decoration-line:none;text-decoration-style:solid;text-decoration-color:%23000;letter-spacing:normal;word-spacing:normal;text-transform:none;writing-mode:lr-tb;direction:ltr;text-orientation:mixed;dominant-baseline:auto;baseline-shift:baseline;text-anchor:start;white-space:normal;shape-padding:0;clip-rule:evenodd;display:inline;overflow:visible;visibility:visible;opacity:1;isolation:auto;mix-blend-mode:normal;color-interpolation:sRGB;color-interpolation-filters:linearRGB;solid-color:%23000;solid-opacity:1;vector-effect:none;fill:%23000;fill-opacity:.4;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;color-rendering:auto;image-rendering:auto;shape-rendering:auto;text-rendering:auto' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-9.415-.316C-12.69-.338-15.37 2.14-15.39 5.207c-.017 2.716 1.326 4.041 2.78 5.477 1.013 1 2.081 2.055 2.78 3.67l.092.076a.34.34 0 0 0 .225.086.34.34 0 0 0 .227-.083l.019-.01c.022-.009.057-.024.074-.064.697-1.6 1.78-2.64 2.814-3.634 1.473-1.414 2.847-2.733 2.864-5.44.02-3.067-2.627-5.58-5.901-5.601m-.057 8.784c1.621.011 2.944-1.315 2.955-2.96.01-1.646-1.295-2.988-2.916-2.999-1.622-.01-2.945 1.315-2.955 2.96s1.295 2.989 2.916 3' style='clip-rule:evenodd;fill:%23e1e3e9;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-11.594 15.465c-.27-.002-.492.297-.494.668l-.012 1.876c-.003.371.214.673.485.675l4.14.027c.271.002.492-.298.495-.668l.012-1.877c.003-.37-.215-.672-.485-.674z' style='clip-rule:evenodd;fill:%23fff;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3C/g%3E%3C/svg%3E");background-repeat:no-repeat;cursor:pointer;display:block;height:23px;margin:0 0 -4px -4px;overflow:hidden;width:88px}a.maplibregl-ctrl-logo.maplibregl-compact{width:14px}@media (forced-colors:active){a.maplibregl-ctrl-logo{background-color:transparent;background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='23' fill='none'%3E%3Cpath fill='%23000' fill-opacity='.4' fill-rule='evenodd' d='M17.408 16.796h-1.827l2.501-12.095h.198l3.324 6.533.988 2.19.988-2.19 3.258-6.533h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.929 5.644h-.098l-2.914-5.644-.757-1.71-.345 1.71zm1.958-3.42-.726 3.663a1.255 1.255 0 0 1-1.232 1.011h-1.827a1.255 1.255 0 0 1-1.229-1.509l2.501-12.095a1.255 1.255 0 0 1 1.23-1.001h.197a1.25 1.25 0 0 1 1.12.685l3.19 6.273 3.125-6.263a1.25 1.25 0 0 1 1.123-.695h.181a1.255 1.255 0 0 1 1.227.991l1.443 6.71a5 5 0 0 1 .314-.787l.009-.016a4.6 4.6 0 0 1 1.777-1.887c.782-.46 1.668-.667 2.611-.667a4.6 4.6 0 0 1 1.7.32l.306.134c.21-.16.474-.256.759-.256h1.694a1.255 1.255 0 0 1 1.212.925 1.255 1.255 0 0 1 1.212-.925h1.711c.284 0 .545.094.755.252.613-.3 1.312-.45 2.075-.45 1.356 0 2.557.445 3.482 1.4q.47.48.763 1.064V4.701a1.255 1.255 0 0 1 1.255-1.255h1.86A1.255 1.255 0 0 1 54.44 4.7v9.194h2.217c.19 0 .37.043.532.118v-4.77c0-.356.147-.678.385-.906a2.42 2.42 0 0 1-.682-1.71c0-.665.267-1.253.735-1.7a2.45 2.45 0 0 1 1.722-.674 2.43 2.43 0 0 1 1.705.675q.318.302.504.683V4.7a1.255 1.255 0 0 1 1.255-1.255h1.744A1.255 1.255 0 0 1 65.812 4.7v3.335a4.8 4.8 0 0 1 1.526-.246c.938 0 1.817.214 2.59.69a4.47 4.47 0 0 1 1.67 1.743v-.98a1.255 1.255 0 0 1 1.256-1.256h1.777c.233 0 .451.064.639.174a3.4 3.4 0 0 1 1.567-.372c.346 0 .861.02 1.285.232a1.25 1.25 0 0 1 .689 1.004 4.7 4.7 0 0 1 .853-.588c.795-.44 1.675-.647 2.61-.647 1.385 0 2.65.39 3.525 1.396.836.938 1.168 2.173 1.168 3.528q-.001.515-.056 1.051a1.255 1.255 0 0 1-.947 1.09l.408.952a1.255 1.255 0 0 1-.477 1.552c-.418.268-.92.463-1.458.612-.613.171-1.304.244-2.049.244-1.06 0-2.043-.207-2.886-.698l-.015-.008c-.798-.48-1.419-1.135-1.818-1.963l-.004-.008a5.8 5.8 0 0 1-.548-2.512q0-.429.053-.843a1.3 1.3 0 0 1-.333-.086l-.166-.004c-.223 0-.426.062-.643.228-.03.024-.142.139-.142.59v3.883a1.255 1.255 0 0 1-1.256 1.256h-1.777a1.255 1.255 0 0 1-1.256-1.256V15.69l-.032.057a4.8 4.8 0 0 1-1.86 1.833 5.04 5.04 0 0 1-2.484.634 4.5 4.5 0 0 1-1.935-.424 1.25 1.25 0 0 1-.764.258h-1.71a1.255 1.255 0 0 1-1.256-1.255V7.687a2.4 2.4 0 0 1-.428.625c.253.23.412.561.412.93v7.553a1.255 1.255 0 0 1-1.256 1.255h-1.843a1.25 1.25 0 0 1-.894-.373c-.228.23-.544.373-.894.373H51.32a1.255 1.255 0 0 1-1.256-1.255v-1.251l-.061.117a4.7 4.7 0 0 1-1.782 1.884 4.77 4.77 0 0 1-2.485.67 5.6 5.6 0 0 1-1.485-.188l.009 2.764a1.255 1.255 0 0 1-1.255 1.259h-1.729a1.255 1.255 0 0 1-1.255-1.255v-3.537a1.255 1.255 0 0 1-1.167.793h-1.679a1.25 1.25 0 0 1-.77-.263 4.5 4.5 0 0 1-1.945.429c-.885 0-1.724-.21-2.495-.632l-.017-.01a5 5 0 0 1-1.081-.836 1.255 1.255 0 0 1-1.254 1.312h-1.81a1.255 1.255 0 0 1-1.228-.99l-.782-3.625-2.044 3.939a1.25 1.25 0 0 1-1.115.676h-.098a1.25 1.25 0 0 1-1.116-.68l-2.061-3.994zM35.92 16.63l.207-.114.223-.15q.493-.356.735-.785l.061-.118.033 1.332h1.678V9.242h-1.694l-.033 1.267q-.133-.329-.526-.658l-.032-.028a3.2 3.2 0 0 0-.668-.428l-.27-.12a3.3 3.3 0 0 0-1.235-.23q-1.136-.001-1.974.493a3.36 3.36 0 0 0-1.3 1.382q-.445.89-.444 2.074 0 1.2.51 2.107a3.8 3.8 0 0 0 1.382 1.381 3.9 3.9 0 0 0 1.893.477q.795 0 1.455-.33zm-2.789-5.38q-.576.675-.575 1.762 0 1.102.559 1.794.576.675 1.645.675a2.25 2.25 0 0 0 .934-.19 2.2 2.2 0 0 0 .468-.29l.178-.161a2.2 2.2 0 0 0 .397-.561q.244-.5.244-1.15v-.115q0-.708-.296-1.267l-.043-.077a2.2 2.2 0 0 0-.633-.709l-.13-.086-.047-.028a2.1 2.1 0 0 0-1.073-.285q-1.052 0-1.629.692zm2.316 2.706c.163-.17.28-.407.28-.83v-.114c0-.292-.06-.508-.15-.68a.96.96 0 0 0-.353-.389.85.85 0 0 0-.464-.127c-.4 0-.56.114-.664.239l-.01.012c-.148.174-.275.45-.275.945 0 .506.122.801.27.99.097.11.266.224.68.224.303 0 .504-.09.687-.269zm7.545 1.705a2.6 2.6 0 0 0 .331.423q.319.33.755.548l.173.074q.65.255 1.49.255 1.02 0 1.844-.493a3.45 3.45 0 0 0 1.316-1.4q.493-.904.493-2.089 0-1.909-.988-2.913-.988-1.02-2.584-1.02-.898 0-1.575.347a3 3 0 0 0-.415.262l-.199.166a3.4 3.4 0 0 0-.64.82V9.242h-1.712v11.553h1.729l-.017-5.134zm.53-1.138q.206.29.48.5l.155.11.053.034q.51.296 1.119.297 1.07 0 1.645-.675.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.435 0-.835.16a2 2 0 0 0-.284.136 2 2 0 0 0-.363.254 2.2 2.2 0 0 0-.46.569l-.082.162a2.6 2.6 0 0 0-.213 1.072v.115q0 .707.296 1.267l.135.211zm.964-.818a1.1 1.1 0 0 0 .367.385.94.94 0 0 0 .476.118c.423 0 .59-.117.687-.23.159-.194.28-.478.28-.95 0-.53-.133-.8-.266-.952l-.021-.025c-.078-.094-.231-.221-.68-.221a1 1 0 0 0-.503.135l-.012.007a.86.86 0 0 0-.335.343c-.073.133-.132.324-.132.614v.115a1.4 1.4 0 0 0 .14.66zm15.7-6.222q.347-.346.346-.856a1.05 1.05 0 0 0-.345-.79 1.18 1.18 0 0 0-.84-.329q-.51 0-.855.33a1.05 1.05 0 0 0-.346.79q0 .51.346.855.345.346.856.346.51 0 .839-.346zm4.337 9.314.033-1.332q.191.403.59.747l.098.081a4 4 0 0 0 .316.224l.223.122a3.2 3.2 0 0 0 1.44.322 3.8 3.8 0 0 0 1.875-.477 3.5 3.5 0 0 0 1.382-1.366q.527-.89.526-2.09 0-1.184-.444-2.073a3.24 3.24 0 0 0-1.283-1.399q-.823-.51-1.942-.51a3.5 3.5 0 0 0-1.527.344l-.086.043-.165.09a3 3 0 0 0-.33.214q-.432.315-.656.707a2 2 0 0 0-.099.198l.082-1.283V4.701h-1.744v12.095zm.473-2.509a2.5 2.5 0 0 0 .566.7q.117.098.245.18l.144.08a2.1 2.1 0 0 0 .975.232q1.07 0 1.645-.675.576-.69.576-1.778 0-1.102-.576-1.777-.56-.691-1.645-.692a2.2 2.2 0 0 0-1.015.235q-.22.113-.415.282l-.15.142a2.1 2.1 0 0 0-.42.594q-.223.479-.223 1.1v.115q0 .705.293 1.26zm2.616-.293c.157-.191.28-.479.28-.967 0-.51-.13-.79-.276-.961l-.021-.026c-.082-.1-.232-.225-.67-.225a.87.87 0 0 0-.681.279l-.012.011c-.154.155-.274.38-.274.807v.115c0 .285.057.499.144.669a1.1 1.1 0 0 0 .367.405c.137.082.28.123.455.123.423 0 .59-.118.686-.23zm8.266-3.013q.345-.13.724-.14l.069-.002q.493 0 .642.099l.247-1.794q-.196-.099-.717-.099a2.3 2.3 0 0 0-.545.063 2 2 0 0 0-.411.148 2.2 2.2 0 0 0-.4.249 2.5 2.5 0 0 0-.485.499 2.7 2.7 0 0 0-.32.581l-.05.137v-1.48h-1.778v7.553h1.777v-3.884q0-.546.159-.943a1.5 1.5 0 0 1 .466-.636 2.5 2.5 0 0 1 .399-.253 2 2 0 0 1 .224-.099zm9.784 2.656.05-.922q0-1.743-.856-2.698-.838-.97-2.584-.97-1.119-.001-2.007.493a3.46 3.46 0 0 0-1.4 1.382q-.493.906-.493 2.106 0 1.07.428 1.975.428.89 1.332 1.432.906.526 2.255.526.973 0 1.668-.185l.044-.012.135-.04q.613-.184.984-.421l-.542-1.267q-.3.162-.642.274l-.297.087q-.51.131-1.3.131-.954 0-1.497-.444a1.6 1.6 0 0 1-.192-.193q-.366-.44-.512-1.234l-.004-.021zm-5.427-1.256-.003.022h3.752v-.138q-.011-.727-.288-1.118a1 1 0 0 0-.156-.176q-.46-.428-1.316-.428-.986 0-1.494.604-.379.45-.494 1.234zm-27.053 2.77V4.7h-1.86v12.095h5.333V15.15zm7.103-5.908v7.553h-1.843V9.242h1.843z'/%3E%3Cpath fill='%23fff' d='m19.63 11.151-.757-1.71-.345 1.71-1.12 5.644h-1.827L18.083 4.7h.197l3.325 6.533.988 2.19.988-2.19L26.839 4.7h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.93 5.644h-.098l-2.913-5.644zm14.836 5.81q-1.02 0-1.893-.478a3.8 3.8 0 0 1-1.381-1.382q-.51-.906-.51-2.106 0-1.185.444-2.074a3.36 3.36 0 0 1 1.3-1.382q.839-.494 1.974-.494a3.3 3.3 0 0 1 1.234.231 3.3 3.3 0 0 1 .97.575q.396.33.527.659l.033-1.267h1.694v7.553H37.18l-.033-1.332q-.279.593-1.02 1.053a3.17 3.17 0 0 1-1.662.444zm.296-1.482q.938 0 1.58-.642.642-.66.642-1.711v-.115q0-.708-.296-1.267a2.2 2.2 0 0 0-.807-.872 2.1 2.1 0 0 0-1.119-.313q-1.053 0-1.629.692-.575.675-.575 1.76 0 1.103.559 1.795.577.675 1.645.675zm6.521-6.237h1.711v1.4q.906-1.597 2.83-1.597 1.596 0 2.584 1.02.988 1.005.988 2.914 0 1.185-.493 2.09a3.46 3.46 0 0 1-1.316 1.399 3.5 3.5 0 0 1-1.844.493q-.954 0-1.662-.329a2.67 2.67 0 0 1-1.086-.97l.017 5.134h-1.728zm4.048 6.22q1.07 0 1.645-.674.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.592 0-1.12.296-.51.28-.822.823-.296.527-.296 1.234v.115q0 .708.296 1.267.313.543.823.855.51.296 1.119.297z'/%3E%3Cpath fill='%23e1e3e9' d='M51.325 4.7h1.86v10.45h3.473v1.646h-5.333zm7.12 4.542h1.843v7.553h-1.843zm.905-1.415a1.16 1.16 0 0 1-.856-.346 1.17 1.17 0 0 1-.346-.856 1.05 1.05 0 0 1 .346-.79q.346-.329.856-.329.494 0 .839.33a1.05 1.05 0 0 1 .345.79 1.16 1.16 0 0 1-.345.855q-.33.346-.84.346zm7.875 9.133a3.17 3.17 0 0 1-1.662-.444q-.723-.46-1.004-1.053l-.033 1.332h-1.71V4.701h1.743v4.657l-.082 1.283q.279-.658 1.086-1.119a3.5 3.5 0 0 1 1.778-.477q1.119 0 1.942.51a3.24 3.24 0 0 1 1.283 1.4q.445.888.444 2.072 0 1.201-.526 2.09a3.5 3.5 0 0 1-1.382 1.366 3.8 3.8 0 0 1-1.876.477zm-.296-1.481q1.069 0 1.645-.675.577-.69.577-1.778 0-1.102-.577-1.776-.56-.691-1.645-.692a2.12 2.12 0 0 0-1.58.659q-.642.641-.642 1.694v.115q0 .71.296 1.267a2.4 2.4 0 0 0 .807.872 2.1 2.1 0 0 0 1.119.313zm5.927-6.237h1.777v1.481q.263-.757.856-1.217a2.14 2.14 0 0 1 1.349-.46q.527 0 .724.098l-.247 1.794q-.149-.099-.642-.099-.774 0-1.416.494-.626.493-.626 1.58v3.883h-1.777V9.242zm9.534 7.718q-1.35 0-2.255-.526-.904-.543-1.332-1.432a4.6 4.6 0 0 1-.428-1.975q0-1.2.493-2.106a3.46 3.46 0 0 1 1.4-1.382q.889-.495 2.007-.494 1.744 0 2.584.97.855.956.856 2.7 0 .444-.05.92h-5.43q.18 1.005.708 1.45.542.443 1.497.443.79 0 1.3-.131a4 4 0 0 0 .938-.362l.542 1.267q-.411.263-1.119.46-.708.198-1.711.197zm1.596-4.558q.016-1.02-.444-1.432-.46-.428-1.316-.428-1.728 0-1.991 1.86z'/%3E%3Cpath d='M5.074 15.948a.484.657 0 0 0-.486.659v1.84a.484.657 0 0 0 .486.659h4.101a.484.657 0 0 0 .486-.659v-1.84a.484.657 0 0 0-.486-.659zm3.56 1.16H5.617v.838h3.017z' style='fill:%23fff;fill-rule:evenodd;stroke-width:1.03600001'/%3E%3Cg style='stroke-width:1.12603545'%3E%3Cpath d='M-9.408-1.416c-3.833-.025-7.056 2.912-7.08 6.615-.02 3.08 1.653 4.832 3.107 6.268.903.892 1.721 1.74 2.32 2.902l-.525-.004c-.543-.003-.992.304-1.24.639a1.87 1.87 0 0 0-.362 1.121l-.011 1.877c-.003.402.104.787.347 1.125.244.338.688.653 1.23.656l4.142.028c.542.003.99-.306 1.238-.641a1.87 1.87 0 0 0 .363-1.121l.012-1.875a1.87 1.87 0 0 0-.348-1.127c-.243-.338-.688-.653-1.23-.656l-.518-.004c.597-1.145 1.425-1.983 2.348-2.87 1.473-1.414 3.18-3.149 3.2-6.226-.016-3.59-2.923-6.684-6.993-6.707m-.006 1.1v.002c3.274.02 5.92 2.532 5.9 5.6-.017 2.706-1.39 4.026-2.863 5.44-1.034.994-2.118 2.033-2.814 3.633-.018.041-.052.055-.075.065q-.013.004-.02.01a.34.34 0 0 1-.226.084.34.34 0 0 1-.224-.086l-.092-.077c-.699-1.615-1.768-2.669-2.781-3.67-1.454-1.435-2.797-2.762-2.78-5.478.02-3.067 2.7-5.545 5.975-5.523m-.02 2.826c-1.62-.01-2.944 1.315-2.955 2.96-.01 1.646 1.295 2.988 2.916 2.999h.002c1.621.01 2.943-1.316 2.953-2.961.011-1.646-1.294-2.988-2.916-2.998m-.005 1.1c1.017.006 1.829.83 1.822 1.89s-.83 1.874-1.848 1.867c-1.018-.006-1.829-.83-1.822-1.89s.83-1.874 1.848-1.868m-2.155 11.857 4.14.025c.271.002.49.305.487.676l-.013 1.875c-.003.37-.224.67-.495.668l-4.14-.025c-.27-.002-.487-.306-.485-.676l.012-1.875c.003-.37.224-.67.494-.668' style='color:%23000;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;font-size:medium;line-height:normal;font-family:sans-serif;font-variant-ligatures:normal;font-variant-position:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-alternates:normal;font-feature-settings:normal;text-indent:0;text-align:start;text-decoration:none;text-decoration-line:none;text-decoration-style:solid;text-decoration-color:%23000;letter-spacing:normal;word-spacing:normal;text-transform:none;writing-mode:lr-tb;direction:ltr;text-orientation:mixed;dominant-baseline:auto;baseline-shift:baseline;text-anchor:start;white-space:normal;shape-padding:0;clip-rule:evenodd;display:inline;overflow:visible;visibility:visible;opacity:1;isolation:auto;mix-blend-mode:normal;color-interpolation:sRGB;color-interpolation-filters:linearRGB;solid-color:%23000;solid-opacity:1;vector-effect:none;fill:%23000;fill-opacity:.4;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;color-rendering:auto;image-rendering:auto;shape-rendering:auto;text-rendering:auto' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-9.415-.316C-12.69-.338-15.37 2.14-15.39 5.207c-.017 2.716 1.326 4.041 2.78 5.477 1.013 1 2.081 2.055 2.78 3.67l.092.076a.34.34 0 0 0 .225.086.34.34 0 0 0 .227-.083l.019-.01c.022-.009.057-.024.074-.064.697-1.6 1.78-2.64 2.814-3.634 1.473-1.414 2.847-2.733 2.864-5.44.02-3.067-2.627-5.58-5.901-5.601m-.057 8.784c1.621.011 2.944-1.315 2.955-2.96.01-1.646-1.295-2.988-2.916-2.999-1.622-.01-2.945 1.315-2.955 2.96s1.295 2.989 2.916 3' style='clip-rule:evenodd;fill:%23e1e3e9;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-11.594 15.465c-.27-.002-.492.297-.494.668l-.012 1.876c-.003.371.214.673.485.675l4.14.027c.271.002.492-.298.495-.668l.012-1.877c.003-.37-.215-.672-.485-.674z' style='clip-rule:evenodd;fill:%23fff;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3C/g%3E%3C/svg%3E")}}@media (forced-colors:active) and (prefers-color-scheme:light){a.maplibregl-ctrl-logo{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='88' height='23' fill='none'%3E%3Cpath fill='%23000' fill-opacity='.4' fill-rule='evenodd' d='M17.408 16.796h-1.827l2.501-12.095h.198l3.324 6.533.988 2.19.988-2.19 3.258-6.533h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.929 5.644h-.098l-2.914-5.644-.757-1.71-.345 1.71zm1.958-3.42-.726 3.663a1.255 1.255 0 0 1-1.232 1.011h-1.827a1.255 1.255 0 0 1-1.229-1.509l2.501-12.095a1.255 1.255 0 0 1 1.23-1.001h.197a1.25 1.25 0 0 1 1.12.685l3.19 6.273 3.125-6.263a1.25 1.25 0 0 1 1.123-.695h.181a1.255 1.255 0 0 1 1.227.991l1.443 6.71a5 5 0 0 1 .314-.787l.009-.016a4.6 4.6 0 0 1 1.777-1.887c.782-.46 1.668-.667 2.611-.667a4.6 4.6 0 0 1 1.7.32l.306.134c.21-.16.474-.256.759-.256h1.694a1.255 1.255 0 0 1 1.212.925 1.255 1.255 0 0 1 1.212-.925h1.711c.284 0 .545.094.755.252.613-.3 1.312-.45 2.075-.45 1.356 0 2.557.445 3.482 1.4q.47.48.763 1.064V4.701a1.255 1.255 0 0 1 1.255-1.255h1.86A1.255 1.255 0 0 1 54.44 4.7v9.194h2.217c.19 0 .37.043.532.118v-4.77c0-.356.147-.678.385-.906a2.42 2.42 0 0 1-.682-1.71c0-.665.267-1.253.735-1.7a2.45 2.45 0 0 1 1.722-.674 2.43 2.43 0 0 1 1.705.675q.318.302.504.683V4.7a1.255 1.255 0 0 1 1.255-1.255h1.744A1.255 1.255 0 0 1 65.812 4.7v3.335a4.8 4.8 0 0 1 1.526-.246c.938 0 1.817.214 2.59.69a4.47 4.47 0 0 1 1.67 1.743v-.98a1.255 1.255 0 0 1 1.256-1.256h1.777c.233 0 .451.064.639.174a3.4 3.4 0 0 1 1.567-.372c.346 0 .861.02 1.285.232a1.25 1.25 0 0 1 .689 1.004 4.7 4.7 0 0 1 .853-.588c.795-.44 1.675-.647 2.61-.647 1.385 0 2.65.39 3.525 1.396.836.938 1.168 2.173 1.168 3.528q-.001.515-.056 1.051a1.255 1.255 0 0 1-.947 1.09l.408.952a1.255 1.255 0 0 1-.477 1.552c-.418.268-.92.463-1.458.612-.613.171-1.304.244-2.049.244-1.06 0-2.043-.207-2.886-.698l-.015-.008c-.798-.48-1.419-1.135-1.818-1.963l-.004-.008a5.8 5.8 0 0 1-.548-2.512q0-.429.053-.843a1.3 1.3 0 0 1-.333-.086l-.166-.004c-.223 0-.426.062-.643.228-.03.024-.142.139-.142.59v3.883a1.255 1.255 0 0 1-1.256 1.256h-1.777a1.255 1.255 0 0 1-1.256-1.256V15.69l-.032.057a4.8 4.8 0 0 1-1.86 1.833 5.04 5.04 0 0 1-2.484.634 4.5 4.5 0 0 1-1.935-.424 1.25 1.25 0 0 1-.764.258h-1.71a1.255 1.255 0 0 1-1.256-1.255V7.687a2.4 2.4 0 0 1-.428.625c.253.23.412.561.412.93v7.553a1.255 1.255 0 0 1-1.256 1.255h-1.843a1.25 1.25 0 0 1-.894-.373c-.228.23-.544.373-.894.373H51.32a1.255 1.255 0 0 1-1.256-1.255v-1.251l-.061.117a4.7 4.7 0 0 1-1.782 1.884 4.77 4.77 0 0 1-2.485.67 5.6 5.6 0 0 1-1.485-.188l.009 2.764a1.255 1.255 0 0 1-1.255 1.259h-1.729a1.255 1.255 0 0 1-1.255-1.255v-3.537a1.255 1.255 0 0 1-1.167.793h-1.679a1.25 1.25 0 0 1-.77-.263 4.5 4.5 0 0 1-1.945.429c-.885 0-1.724-.21-2.495-.632l-.017-.01a5 5 0 0 1-1.081-.836 1.255 1.255 0 0 1-1.254 1.312h-1.81a1.255 1.255 0 0 1-1.228-.99l-.782-3.625-2.044 3.939a1.25 1.25 0 0 1-1.115.676h-.098a1.25 1.25 0 0 1-1.116-.68l-2.061-3.994zM35.92 16.63l.207-.114.223-.15q.493-.356.735-.785l.061-.118.033 1.332h1.678V9.242h-1.694l-.033 1.267q-.133-.329-.526-.658l-.032-.028a3.2 3.2 0 0 0-.668-.428l-.27-.12a3.3 3.3 0 0 0-1.235-.23q-1.136-.001-1.974.493a3.36 3.36 0 0 0-1.3 1.382q-.445.89-.444 2.074 0 1.2.51 2.107a3.8 3.8 0 0 0 1.382 1.381 3.9 3.9 0 0 0 1.893.477q.795 0 1.455-.33zm-2.789-5.38q-.576.675-.575 1.762 0 1.102.559 1.794.576.675 1.645.675a2.25 2.25 0 0 0 .934-.19 2.2 2.2 0 0 0 .468-.29l.178-.161a2.2 2.2 0 0 0 .397-.561q.244-.5.244-1.15v-.115q0-.708-.296-1.267l-.043-.077a2.2 2.2 0 0 0-.633-.709l-.13-.086-.047-.028a2.1 2.1 0 0 0-1.073-.285q-1.052 0-1.629.692zm2.316 2.706c.163-.17.28-.407.28-.83v-.114c0-.292-.06-.508-.15-.68a.96.96 0 0 0-.353-.389.85.85 0 0 0-.464-.127c-.4 0-.56.114-.664.239l-.01.012c-.148.174-.275.45-.275.945 0 .506.122.801.27.99.097.11.266.224.68.224.303 0 .504-.09.687-.269zm7.545 1.705a2.6 2.6 0 0 0 .331.423q.319.33.755.548l.173.074q.65.255 1.49.255 1.02 0 1.844-.493a3.45 3.45 0 0 0 1.316-1.4q.493-.904.493-2.089 0-1.909-.988-2.913-.988-1.02-2.584-1.02-.898 0-1.575.347a3 3 0 0 0-.415.262l-.199.166a3.4 3.4 0 0 0-.64.82V9.242h-1.712v11.553h1.729l-.017-5.134zm.53-1.138q.206.29.48.5l.155.11.053.034q.51.296 1.119.297 1.07 0 1.645-.675.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.435 0-.835.16a2 2 0 0 0-.284.136 2 2 0 0 0-.363.254 2.2 2.2 0 0 0-.46.569l-.082.162a2.6 2.6 0 0 0-.213 1.072v.115q0 .707.296 1.267l.135.211zm.964-.818a1.1 1.1 0 0 0 .367.385.94.94 0 0 0 .476.118c.423 0 .59-.117.687-.23.159-.194.28-.478.28-.95 0-.53-.133-.8-.266-.952l-.021-.025c-.078-.094-.231-.221-.68-.221a1 1 0 0 0-.503.135l-.012.007a.86.86 0 0 0-.335.343c-.073.133-.132.324-.132.614v.115a1.4 1.4 0 0 0 .14.66zm15.7-6.222q.347-.346.346-.856a1.05 1.05 0 0 0-.345-.79 1.18 1.18 0 0 0-.84-.329q-.51 0-.855.33a1.05 1.05 0 0 0-.346.79q0 .51.346.855.345.346.856.346.51 0 .839-.346zm4.337 9.314.033-1.332q.191.403.59.747l.098.081a4 4 0 0 0 .316.224l.223.122a3.2 3.2 0 0 0 1.44.322 3.8 3.8 0 0 0 1.875-.477 3.5 3.5 0 0 0 1.382-1.366q.527-.89.526-2.09 0-1.184-.444-2.073a3.24 3.24 0 0 0-1.283-1.399q-.823-.51-1.942-.51a3.5 3.5 0 0 0-1.527.344l-.086.043-.165.09a3 3 0 0 0-.33.214q-.432.315-.656.707a2 2 0 0 0-.099.198l.082-1.283V4.701h-1.744v12.095zm.473-2.509a2.5 2.5 0 0 0 .566.7q.117.098.245.18l.144.08a2.1 2.1 0 0 0 .975.232q1.07 0 1.645-.675.576-.69.576-1.778 0-1.102-.576-1.777-.56-.691-1.645-.692a2.2 2.2 0 0 0-1.015.235q-.22.113-.415.282l-.15.142a2.1 2.1 0 0 0-.42.594q-.223.479-.223 1.1v.115q0 .705.293 1.26zm2.616-.293c.157-.191.28-.479.28-.967 0-.51-.13-.79-.276-.961l-.021-.026c-.082-.1-.232-.225-.67-.225a.87.87 0 0 0-.681.279l-.012.011c-.154.155-.274.38-.274.807v.115c0 .285.057.499.144.669a1.1 1.1 0 0 0 .367.405c.137.082.28.123.455.123.423 0 .59-.118.686-.23zm8.266-3.013q.345-.13.724-.14l.069-.002q.493 0 .642.099l.247-1.794q-.196-.099-.717-.099a2.3 2.3 0 0 0-.545.063 2 2 0 0 0-.411.148 2.2 2.2 0 0 0-.4.249 2.5 2.5 0 0 0-.485.499 2.7 2.7 0 0 0-.32.581l-.05.137v-1.48h-1.778v7.553h1.777v-3.884q0-.546.159-.943a1.5 1.5 0 0 1 .466-.636 2.5 2.5 0 0 1 .399-.253 2 2 0 0 1 .224-.099zm9.784 2.656.05-.922q0-1.743-.856-2.698-.838-.97-2.584-.97-1.119-.001-2.007.493a3.46 3.46 0 0 0-1.4 1.382q-.493.906-.493 2.106 0 1.07.428 1.975.428.89 1.332 1.432.906.526 2.255.526.973 0 1.668-.185l.044-.012.135-.04q.613-.184.984-.421l-.542-1.267q-.3.162-.642.274l-.297.087q-.51.131-1.3.131-.954 0-1.497-.444a1.6 1.6 0 0 1-.192-.193q-.366-.44-.512-1.234l-.004-.021zm-5.427-1.256-.003.022h3.752v-.138q-.011-.727-.288-1.118a1 1 0 0 0-.156-.176q-.46-.428-1.316-.428-.986 0-1.494.604-.379.45-.494 1.234zm-27.053 2.77V4.7h-1.86v12.095h5.333V15.15zm7.103-5.908v7.553h-1.843V9.242h1.843z'/%3E%3Cpath fill='%23fff' d='m19.63 11.151-.757-1.71-.345 1.71-1.12 5.644h-1.827L18.083 4.7h.197l3.325 6.533.988 2.19.988-2.19L26.839 4.7h.181l2.6 12.095h-1.81l-1.218-5.644-.362-1.71-.658 1.71-2.93 5.644h-.098l-2.913-5.644zm14.836 5.81q-1.02 0-1.893-.478a3.8 3.8 0 0 1-1.381-1.382q-.51-.906-.51-2.106 0-1.185.444-2.074a3.36 3.36 0 0 1 1.3-1.382q.839-.494 1.974-.494a3.3 3.3 0 0 1 1.234.231 3.3 3.3 0 0 1 .97.575q.396.33.527.659l.033-1.267h1.694v7.553H37.18l-.033-1.332q-.279.593-1.02 1.053a3.17 3.17 0 0 1-1.662.444zm.296-1.482q.938 0 1.58-.642.642-.66.642-1.711v-.115q0-.708-.296-1.267a2.2 2.2 0 0 0-.807-.872 2.1 2.1 0 0 0-1.119-.313q-1.053 0-1.629.692-.575.675-.575 1.76 0 1.103.559 1.795.577.675 1.645.675zm6.521-6.237h1.711v1.4q.906-1.597 2.83-1.597 1.596 0 2.584 1.02.988 1.005.988 2.914 0 1.185-.493 2.09a3.46 3.46 0 0 1-1.316 1.399 3.5 3.5 0 0 1-1.844.493q-.954 0-1.662-.329a2.67 2.67 0 0 1-1.086-.97l.017 5.134h-1.728zm4.048 6.22q1.07 0 1.645-.674.577-.69.576-1.762 0-1.119-.576-1.777-.558-.675-1.645-.675-.592 0-1.12.296-.51.28-.822.823-.296.527-.296 1.234v.115q0 .708.296 1.267.313.543.823.855.51.296 1.119.297z'/%3E%3Cpath fill='%23e1e3e9' d='M51.325 4.7h1.86v10.45h3.473v1.646h-5.333zm7.12 4.542h1.843v7.553h-1.843zm.905-1.415a1.16 1.16 0 0 1-.856-.346 1.17 1.17 0 0 1-.346-.856 1.05 1.05 0 0 1 .346-.79q.346-.329.856-.329.494 0 .839.33a1.05 1.05 0 0 1 .345.79 1.16 1.16 0 0 1-.345.855q-.33.346-.84.346zm7.875 9.133a3.17 3.17 0 0 1-1.662-.444q-.723-.46-1.004-1.053l-.033 1.332h-1.71V4.701h1.743v4.657l-.082 1.283q.279-.658 1.086-1.119a3.5 3.5 0 0 1 1.778-.477q1.119 0 1.942.51a3.24 3.24 0 0 1 1.283 1.4q.445.888.444 2.072 0 1.201-.526 2.09a3.5 3.5 0 0 1-1.382 1.366 3.8 3.8 0 0 1-1.876.477zm-.296-1.481q1.069 0 1.645-.675.577-.69.577-1.778 0-1.102-.577-1.776-.56-.691-1.645-.692a2.12 2.12 0 0 0-1.58.659q-.642.641-.642 1.694v.115q0 .71.296 1.267a2.4 2.4 0 0 0 .807.872 2.1 2.1 0 0 0 1.119.313zm5.927-6.237h1.777v1.481q.263-.757.856-1.217a2.14 2.14 0 0 1 1.349-.46q.527 0 .724.098l-.247 1.794q-.149-.099-.642-.099-.774 0-1.416.494-.626.493-.626 1.58v3.883h-1.777V9.242zm9.534 7.718q-1.35 0-2.255-.526-.904-.543-1.332-1.432a4.6 4.6 0 0 1-.428-1.975q0-1.2.493-2.106a3.46 3.46 0 0 1 1.4-1.382q.889-.495 2.007-.494 1.744 0 2.584.97.855.956.856 2.7 0 .444-.05.92h-5.43q.18 1.005.708 1.45.542.443 1.497.443.79 0 1.3-.131a4 4 0 0 0 .938-.362l.542 1.267q-.411.263-1.119.46-.708.198-1.711.197zm1.596-4.558q.016-1.02-.444-1.432-.46-.428-1.316-.428-1.728 0-1.991 1.86z'/%3E%3Cpath d='M5.074 15.948a.484.657 0 0 0-.486.659v1.84a.484.657 0 0 0 .486.659h4.101a.484.657 0 0 0 .486-.659v-1.84a.484.657 0 0 0-.486-.659zm3.56 1.16H5.617v.838h3.017z' style='fill:%23fff;fill-rule:evenodd;stroke-width:1.03600001'/%3E%3Cg style='stroke-width:1.12603545'%3E%3Cpath d='M-9.408-1.416c-3.833-.025-7.056 2.912-7.08 6.615-.02 3.08 1.653 4.832 3.107 6.268.903.892 1.721 1.74 2.32 2.902l-.525-.004c-.543-.003-.992.304-1.24.639a1.87 1.87 0 0 0-.362 1.121l-.011 1.877c-.003.402.104.787.347 1.125.244.338.688.653 1.23.656l4.142.028c.542.003.99-.306 1.238-.641a1.87 1.87 0 0 0 .363-1.121l.012-1.875a1.87 1.87 0 0 0-.348-1.127c-.243-.338-.688-.653-1.23-.656l-.518-.004c.597-1.145 1.425-1.983 2.348-2.87 1.473-1.414 3.18-3.149 3.2-6.226-.016-3.59-2.923-6.684-6.993-6.707m-.006 1.1v.002c3.274.02 5.92 2.532 5.9 5.6-.017 2.706-1.39 4.026-2.863 5.44-1.034.994-2.118 2.033-2.814 3.633-.018.041-.052.055-.075.065q-.013.004-.02.01a.34.34 0 0 1-.226.084.34.34 0 0 1-.224-.086l-.092-.077c-.699-1.615-1.768-2.669-2.781-3.67-1.454-1.435-2.797-2.762-2.78-5.478.02-3.067 2.7-5.545 5.975-5.523m-.02 2.826c-1.62-.01-2.944 1.315-2.955 2.96-.01 1.646 1.295 2.988 2.916 2.999h.002c1.621.01 2.943-1.316 2.953-2.961.011-1.646-1.294-2.988-2.916-2.998m-.005 1.1c1.017.006 1.829.83 1.822 1.89s-.83 1.874-1.848 1.867c-1.018-.006-1.829-.83-1.822-1.89s.83-1.874 1.848-1.868m-2.155 11.857 4.14.025c.271.002.49.305.487.676l-.013 1.875c-.003.37-.224.67-.495.668l-4.14-.025c-.27-.002-.487-.306-.485-.676l.012-1.875c.003-.37.224-.67.494-.668' style='color:%23000;font-style:normal;font-variant:normal;font-weight:400;font-stretch:normal;font-size:medium;line-height:normal;font-family:sans-serif;font-variant-ligatures:normal;font-variant-position:normal;font-variant-caps:normal;font-variant-numeric:normal;font-variant-alternates:normal;font-feature-settings:normal;text-indent:0;text-align:start;text-decoration:none;text-decoration-line:none;text-decoration-style:solid;text-decoration-color:%23000;letter-spacing:normal;word-spacing:normal;text-transform:none;writing-mode:lr-tb;direction:ltr;text-orientation:mixed;dominant-baseline:auto;baseline-shift:baseline;text-anchor:start;white-space:normal;shape-padding:0;clip-rule:evenodd;display:inline;overflow:visible;visibility:visible;opacity:1;isolation:auto;mix-blend-mode:normal;color-interpolation:sRGB;color-interpolation-filters:linearRGB;solid-color:%23000;solid-opacity:1;vector-effect:none;fill:%23000;fill-opacity:.4;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:4;stroke-dasharray:none;stroke-dashoffset:0;stroke-opacity:1;color-rendering:auto;image-rendering:auto;shape-rendering:auto;text-rendering:auto' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-9.415-.316C-12.69-.338-15.37 2.14-15.39 5.207c-.017 2.716 1.326 4.041 2.78 5.477 1.013 1 2.081 2.055 2.78 3.67l.092.076a.34.34 0 0 0 .225.086.34.34 0 0 0 .227-.083l.019-.01c.022-.009.057-.024.074-.064.697-1.6 1.78-2.64 2.814-3.634 1.473-1.414 2.847-2.733 2.864-5.44.02-3.067-2.627-5.58-5.901-5.601m-.057 8.784c1.621.011 2.944-1.315 2.955-2.96.01-1.646-1.295-2.988-2.916-2.999-1.622-.01-2.945 1.315-2.955 2.96s1.295 2.989 2.916 3' style='clip-rule:evenodd;fill:%23e1e3e9;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3Cpath d='M-11.594 15.465c-.27-.002-.492.297-.494.668l-.012 1.876c-.003.371.214.673.485.675l4.14.027c.271.002.492-.298.495-.668l.012-1.877c.003-.37-.215-.672-.485-.674z' style='clip-rule:evenodd;fill:%23fff;fill-opacity:1;fill-rule:evenodd;stroke:none;stroke-width:2.47727823;stroke-miterlimit:4;stroke-dasharray:none;stroke-opacity:.4' transform='translate(15.553 2.85)scale(.88807)'/%3E%3C/g%3E%3C/svg%3E")}}.maplibregl-ctrl.maplibregl-ctrl-attrib{background-color:hsla(0,0%,100%,.5);margin:0;padding:0 5px}@media screen{.maplibregl-ctrl-attrib.maplibregl-compact{background-color:#fff;border-radius:12px;box-sizing:content-box;color:#000;margin:10px;min-height:20px;padding:2px 24px 2px 0;position:relative}.maplibregl-ctrl-attrib.maplibregl-compact-show{padding:2px 28px 2px 8px;visibility:visible}.maplibregl-ctrl-bottom-left>.maplibregl-ctrl-attrib.maplibregl-compact-show,.maplibregl-ctrl-top-left>.maplibregl-ctrl-attrib.maplibregl-compact-show{border-radius:12px;padding:2px 8px 2px 28px}.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner{display:none}.maplibregl-ctrl-attrib-button{background-color:hsla(0,0%,100%,.5);background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E");border:0;border-radius:12px;box-sizing:border-box;cursor:pointer;display:none;height:24px;outline:none;position:absolute;right:0;top:0;width:24px}.maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button{-webkit-appearance:none;-moz-appearance:none;appearance:none;list-style:none}.maplibregl-ctrl-attrib summary.maplibregl-ctrl-attrib-button::-webkit-details-marker{display:none}.maplibregl-ctrl-bottom-left .maplibregl-ctrl-attrib-button,.maplibregl-ctrl-top-left .maplibregl-ctrl-attrib-button{left:0}.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-button,.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-inner{display:block}.maplibregl-ctrl-attrib.maplibregl-compact-show .maplibregl-ctrl-attrib-button{background-color:rgba(0,0,0,.05)}.maplibregl-ctrl-bottom-right>.maplibregl-ctrl-attrib.maplibregl-compact:after{bottom:0;right:0}.maplibregl-ctrl-top-right>.maplibregl-ctrl-attrib.maplibregl-compact:after{right:0;top:0}.maplibregl-ctrl-top-left>.maplibregl-ctrl-attrib.maplibregl-compact:after{left:0;top:0}.maplibregl-ctrl-bottom-left>.maplibregl-ctrl-attrib.maplibregl-compact:after{bottom:0;left:0}}@media screen and (forced-colors:active){.maplibregl-ctrl-attrib.maplibregl-compact:after{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill='%23fff' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E")}}@media screen and (forced-colors:active) and (prefers-color-scheme:light){.maplibregl-ctrl-attrib.maplibregl-compact:after{background-image:url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' fill-rule='evenodd' viewBox='0 0 20 20'%3E%3Cpath d='M4 10a6 6 0 1 0 12 0 6 6 0 1 0-12 0m5-3a1 1 0 1 0 2 0 1 1 0 1 0-2 0m0 3a1 1 0 1 1 2 0v3a1 1 0 1 1-2 0'/%3E%3C/svg%3E")}}.maplibregl-ctrl-attrib a{color:rgba(0,0,0,.75);text-decoration:none}.maplibregl-ctrl-attrib a:hover{color:inherit;text-decoration:underline}.maplibregl-attrib-empty{display:none}.maplibregl-ctrl-scale{background-color:hsla(0,0%,100%,.75);border:2px solid #333;border-top:#333;box-sizing:border-box;color:#333;font-size:10px;padding:0 5px;white-space:nowrap}.maplibregl-popup{display:flex;left:0;pointer-events:none;position:absolute;top:0;will-change:transform}.maplibregl-popup-anchor-top,.maplibregl-popup-anchor-top-left,.maplibregl-popup-anchor-top-right{flex-direction:column}.maplibregl-popup-anchor-bottom,.maplibregl-popup-anchor-bottom-left,.maplibregl-popup-anchor-bottom-right{flex-direction:column-reverse}.maplibregl-popup-anchor-left{flex-direction:row}.maplibregl-popup-anchor-right{flex-direction:row-reverse}.maplibregl-popup-tip{border:10px solid transparent;height:0;width:0;z-index:1}.maplibregl-popup-anchor-top .maplibregl-popup-tip{align-self:center;border-bottom-color:#fff;border-top:none}.maplibregl-popup-anchor-top-left .maplibregl-popup-tip{align-self:flex-start;border-bottom-color:#fff;border-left:none;border-top:none}.maplibregl-popup-anchor-top-right .maplibregl-popup-tip{align-self:flex-end;border-bottom-color:#fff;border-right:none;border-top:none}.maplibregl-popup-anchor-bottom .maplibregl-popup-tip{align-self:center;border-bottom:none;border-top-color:#fff}.maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip{align-self:flex-start;border-bottom:none;border-left:none;border-top-color:#fff}.maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{align-self:flex-end;border-bottom:none;border-right:none;border-top-color:#fff}.maplibregl-popup-anchor-left .maplibregl-popup-tip{align-self:center;border-left:none;border-right-color:#fff}.maplibregl-popup-anchor-right .maplibregl-popup-tip{align-self:center;border-left-color:#fff;border-right:none}[dir=rtl] .maplibregl-popup-anchor-left{flex-direction:row-reverse}[dir=rtl] .maplibregl-popup-anchor-right{flex-direction:row}[dir=rtl] .maplibregl-popup-anchor-top-left .maplibregl-popup-tip{align-self:flex-end}[dir=rtl] .maplibregl-popup-anchor-top-right .maplibregl-popup-tip{align-self:flex-start}[dir=rtl] .maplibregl-popup-anchor-bottom-left .maplibregl-popup-tip{align-self:flex-end}[dir=rtl] .maplibregl-popup-anchor-bottom-right .maplibregl-popup-tip{align-self:flex-start}.maplibregl-popup-close-button{background-color:transparent;border:0;border-radius:0 3px 0 0;cursor:pointer;position:absolute;right:0;top:0}.maplibregl-popup-close-button:hover{background-color:rgba(0,0,0,.05)}.maplibregl-popup-content{background:#fff;border-radius:3px;box-shadow:0 1px 2px rgba(0,0,0,.1);padding:15px 10px;pointer-events:auto;position:relative}.maplibregl-popup-anchor-top-left .maplibregl-popup-content{border-top-left-radius:0}.maplibregl-popup-anchor-top-right .maplibregl-popup-content{border-top-right-radius:0}.maplibregl-popup-anchor-bottom-left .maplibregl-popup-content{border-bottom-left-radius:0}.maplibregl-popup-anchor-bottom-right .maplibregl-popup-content{border-bottom-right-radius:0}.maplibregl-popup-track-pointer{display:none}.maplibregl-popup-track-pointer *{pointer-events:none;-webkit-user-select:none;-moz-user-select:none;user-select:none}.maplibregl-map:hover .maplibregl-popup-track-pointer{display:flex}.maplibregl-map:active .maplibregl-popup-track-pointer{display:none}.maplibregl-marker{left:0;position:absolute;top:0;transition:opacity .2s;will-change:transform}.maplibregl-user-location-dot,.maplibregl-user-location-dot:before{background-color:#1da1f2;border-radius:50%;height:15px;width:15px}.maplibregl-user-location-dot:before{animation:maplibregl-user-location-dot-pulse 2s infinite;content:"";position:absolute}.maplibregl-user-location-dot:after{border:2px solid #fff;border-radius:50%;box-shadow:0 0 3px rgba(0,0,0,.35);box-sizing:border-box;content:"";height:19px;left:-2px;position:absolute;top:-2px;width:19px}@media (prefers-reduced-motion:reduce){.maplibregl-user-location-dot:before{animation:none}}@keyframes maplibregl-user-location-dot-pulse{0%{opacity:1;transform:scale(1)}70%{opacity:0;transform:scale(3)}to{opacity:0;transform:scale(1)}}.maplibregl-user-location-dot-stale{background-color:#aaa}.maplibregl-user-location-dot-stale:after{display:none}.maplibregl-user-location-accuracy-circle{background-color:#1da1f233;border-radius:100%;height:1px;width:1px}.maplibregl-crosshair,.maplibregl-crosshair .maplibregl-interactive,.maplibregl-crosshair .maplibregl-interactive:active{cursor:crosshair}.maplibregl-boxzoom{background:#fff;border:2px dotted #202020;height:0;left:0;opacity:.5;position:absolute;top:0;width:0}.maplibregl-cooperative-gesture-screen{align-items:center;background:rgba(0,0,0,.4);color:#fff;display:flex;font-size:1.4em;inset:0;justify-content:center;line-height:1.2;opacity:0;padding:1rem;pointer-events:none;position:absolute;transition:opacity 1s ease 1s;z-index:99999}.maplibregl-cooperative-gesture-screen.maplibregl-show{opacity:1;transition:opacity .05s}.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message{display:none}@media (hover:none),(pointer:coarse){.maplibregl-cooperative-gesture-screen .maplibregl-desktop-message{display:none}.maplibregl-cooperative-gesture-screen .maplibregl-mobile-message{display:block}}.maplibregl-pseudo-fullscreen{height:100%!important;left:0!important;position:fixed!important;top:0!important;width:100%!important;z-index:99999}
@@ -73,7 +74,7 @@ form label {
   font-weight: 600;
 }
 
-input, select {
+input, select, textarea {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
@@ -232,6 +233,14 @@ label.check input {
 .card .buddy { margin-top: 0.35rem; font-size: 0.9rem; }
 
 .card-actions { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* "Report" and "Block": always there, never loud. */
+.safety { margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.safety button.link { font-size: 0.8rem; padding: 0.35rem 0; }
+#last-buddy .safety { display: inline-flex; margin: 0; }
+.blocked-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.blocked-row button.link { padding: 0.35rem 0; }
+.legal a, .safety a { color: inherit; }
+textarea { resize: vertical; }
 .card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
 
 /* The "someone else took the spot" questions, inside a card. */
@@ -391,6 +400,15 @@ button.locate { width: 100%; margin-top: 0.5rem; }
 
 #view-connect h2 { font-size: 1.3rem; margin-top: 0.75rem; }
 #view-connect .card-actions { margin-top: 1rem; }
+
+/* The terms, privacy and account-deletion pages: plain documents. */
+.legal-page { padding-bottom: 3rem; }
+.legal-page h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+.legal-page h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+.legal-page li { margin: 0.35rem 0; }
+.legal-page table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.legal-page th, .legal-page td { text-align: left; vertical-align: top; padding: 0.5rem 0.5rem 0.5rem 0; border-bottom: 1px solid var(--border); }
+.legal-page th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -402,24 +420,36 @@ button.locate { width: 100%; margin-top: 0.5rem; }
   <!-- Sign in / sign up (same flow: the code creates the account on first use) -->
   <section id="view-auth" hidden>
     <h2>Sign in or create an account</h2>
-    <p class="muted">We'll email you a 6-digit code. No password to remember — or to leak.</p>
+    <p class="muted">We'll send you a 6-digit code. No password to remember — or to leak.</p>
 
     <form id="email-form">
-      <label>Email
-        <input name="email" type="email" required maxlength="254" placeholder="you@example.com" autocomplete="email" inputmode="email">
+      <label><span id="login-label">Email</span>
+        <input name="login" type="text" required maxlength="254" placeholder="you@example.com" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false">
       </label>
-      <button type="submit" class="primary">Email me a code</button>
+      <button type="submit" class="primary">Send me a code</button>
+      <p class="muted small legal">By continuing you agree to the <a href="/terms" target="_blank" rel="noopener">Terms</a> and <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
     </form>
 
     <form id="code-form" hidden>
-      <p>Enter the code we sent to <strong id="code-email"></strong>.</p>
+      <p>Enter the code we <span id="code-how">sent</span> to <strong id="code-email"></strong>.</p>
       <p id="dev-code" class="note" hidden></p>
       <label>6-digit code
         <input name="code" required maxlength="6" pattern="[0-9]{6}" placeholder="123456" autocomplete="one-time-code" inputmode="numeric">
       </label>
       <button type="submit" class="primary">Sign in</button>
-      <button type="button" id="btn-change-email" class="link">Use a different email</button>
+      <button type="button" id="btn-change-email" class="link">Use a different email or number</button>
     </form>
+  </section>
+
+  <!-- An account the operator has suspended -->
+  <section id="view-suspended" hidden>
+    <h2>This account is suspended</h2>
+    <p>It was suspended for breaking SpotSwap's community rules, so it can't be used to offer or take spots.</p>
+    <p id="suspended-contact" class="muted"></p>
+    <div class="account-links">
+      <button id="btn-suspended-logout" class="link">Sign out</button>
+      <button id="btn-suspended-delete" class="link danger">Delete account</button>
+    </div>
   </section>
 
   <!-- Step 1 of setup: profile & vehicle -->
@@ -456,6 +486,10 @@ button.locate { width: 100%; margin-top: 0.5rem; }
       </fieldset>
 
       <p id="profile-edit-note" class="note warn" hidden>Saving withdraws any spot you've announced or been matched with, because those were based on your current details.</p>
+      <label class="check legal" id="terms-row" hidden>
+        <input type="checkbox" name="acceptTerms">
+        <span>I'm 18 or older, and I agree to the <a href="/terms" target="_blank" rel="noopener">Terms and community rules</a> and the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</span>
+      </label>
       <button type="submit" class="primary">Save</button>
       <button type="button" id="btn-profile-cancel" class="link" hidden>Cancel</button>
     </form>
@@ -530,12 +564,51 @@ button.locate { width: 100%; margin-top: 0.5rem; }
       <p id="location-status" class="muted small"></p>
     </fieldset>
 
+    <fieldset id="blocked-box" hidden>
+      <legend>People you've blocked</legend>
+      <p class="muted small">You aren't shown each other's spots or matched with each other. They aren't told.</p>
+      <div id="blocked-people"></div>
+    </fieldset>
+
+    <p id="last-buddy" class="muted small" hidden></p>
+    <p id="signed-in-as" class="muted small"></p>
     <div class="account-links">
       <button id="btn-edit-profile" class="link">Edit profile &amp; vehicle</button>
       <button id="btn-pro" class="link"></button>
       <button id="btn-logout" class="link">Sign out</button>
       <button id="btn-delete" class="link danger">Delete account</button>
     </div>
+    <p class="muted small legal">
+      <a href="/terms" target="_blank" rel="noopener">Terms and community rules</a> ·
+      <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a> ·
+      <a href="/delete-account" target="_blank" rel="noopener">Deleting your account</a>
+      <span id="support-contact"></span>
+    </p>
+  </section>
+
+  <!-- Reporting someone -->
+  <section id="view-report" hidden>
+    <button type="button" class="link back" data-back>‹ Back</button>
+    <h2 id="report-title">Report</h2>
+    <p class="muted">Reports go to the people who run SpotSwap. The person you report isn't told who reported them.</p>
+    <form id="report-form">
+      <fieldset>
+        <legend>What's wrong?</legend>
+        <label class="check"><input type="radio" name="reason" value="offensive" required><span>An offensive name or note</span></label>
+        <label class="check"><input type="radio" name="reason" value="fake"><span>The spot isn't real, or it's spam</span></label>
+        <label class="check"><input type="radio" name="reason" value="unsafe"><span>Harassment, threats or unsafe behavior</span></label>
+        <label class="check"><input type="radio" name="reason" value="other"><span>Something else</span></label>
+      </fieldset>
+      <label>Anything that would help us understand (optional)
+        <textarea name="details" maxlength="500" rows="3"></textarea>
+      </label>
+      <label class="check">
+        <input type="checkbox" name="block" checked>
+        <span id="report-block-label">Also block this person</span>
+      </label>
+      <p class="muted small">If you are in danger, call your local emergency number first.</p>
+      <button type="submit" class="primary">Send report</button>
+    </form>
   </section>
 
   <!-- Leaving a spot -->
@@ -1088,14 +1161,34 @@ const DEFAULT_CONFIG = {
   etaMetersPerMinute: 270,
 
   // Sign-in. Together these bound guessing to
-  // loginCodeMaxPerHour x loginCodeMaxAttempts tries per hour per email,
-  // out of a million possible codes.
+  // loginCodeMaxPerHour x loginCodeMaxAttempts tries per hour per email
+  // address or mobile number, out of a million possible codes.
   loginCodeTtlMinutes: 10,
   loginCodeResendSeconds: 30,
   loginCodeMaxAttempts: 5,
   loginCodeMaxPerHour: 5,
   sessionTtlDays: 30,
   streamTicketTtlSeconds: 60,
+  // Signing in with a mobile number, by a code sent as a text message. A
+  // number typed without a country code is taken to be in this country.
+  phoneSignIn: true,
+  phoneDefaultCountryCode: '1',
+  // One account that signs in with a fixed code instead of one that is sent.
+  // App stores require a way in for their reviewers, who cannot receive a
+  // code. Off unless both are set.
+  reviewLogin: '',
+  reviewCode: '',
+  reviewMaxFailuresPerHour: 10,
+
+  // The terms people accept before they can post anything others will see.
+  // Change the version when the terms change, and everyone is asked again.
+  termsVersion: '2026-12',
+
+  // Reporting and blocking.
+  reportsPerDay: 10, // per person
+  maxBlocked: 200, // per person
+  buddyMemoryHours: 24, // how long you can still report or block the person you last swapped with
+  reportRetentionDays: 90, // how long a report is kept after the operator has dealt with it
 };
 
 // How a candidate spot is scored for a request; lower is better. One block is
@@ -1105,18 +1198,42 @@ const COST_PER_MINUTE_OFF = 0.5; // waiting for the car, or the spot sitting emp
 const COST_TIGHT_FIT = 2;
 
 const LOST_REASONS = ['non-app', 'app-user', 'unknown'];
+const REPORT_REASONS = ['offensive', 'fake', 'unsafe', 'other'];
 
+// A "login" below is what an account signs in with: an email address or a
+// mobile number in international form (+15550101234).
 function emptyState() {
   return {
     users: {}, // id -> account
-    emailIndex: {}, // email -> user id
-    loginCodes: {}, // email -> { hash, expiresAt, attempts, sentAt }
-    codeRequests: {}, // email -> [times a code was requested in the last hour]
+    logins: {}, // login -> user id
+    loginCodes: {}, // login -> { hash, expiresAt, attempts, sentAt }
+    codeRequests: {}, // login -> [times a code was requested in the last hour]
     sessions: {}, // hash(token) -> { userId, expiresAt }
     streamTickets: {}, // ticket -> { userId, expiresAt }
     spots: {}, // id -> announcement
     requests: {}, // id -> request for a spot
+    reports: {}, // id -> a report about a person, for the operator to review
+    banned: {}, // hash(login) of each suspended account -> { at }
   };
+}
+
+// Brings data saved by an earlier version of this file up to date, in place.
+function upgradeState(state) {
+  const fresh = emptyState();
+  if (state.emailIndex && !state.logins) state.logins = state.emailIndex;
+  delete state.emailIndex;
+  for (const key of Object.keys(fresh)) {
+    if (!state[key] || typeof state[key] !== 'object') state[key] = fresh[key];
+  }
+  for (const user of Object.values(state.users)) {
+    if (user.email === undefined || user.email === '') user.email = null;
+    if (user.phone === undefined) user.phone = null;
+    if (!Array.isArray(user.blocked)) user.blocked = [];
+    if (user.acceptedTerms === undefined) user.acceptedTerms = null;
+    if (user.suspended === undefined) user.suspended = null;
+    if (user.lastBuddy === undefined) user.lastBuddy = null;
+  }
+  return state;
 }
 
 function fail(status, message, code) {
@@ -1138,6 +1255,20 @@ function createCore(deps, overrides) {
 
   const spotOf = (userId) => Object.values(S().spots).find((s) => s.userId === userId) || null;
   const requestOf = (userId) => Object.values(S().requests).find((r) => r.userId === userId) || null;
+
+  const blocks = (a, b) => !!(a && b && (a.blocked || []).some((entry) => entry.userId === b.id));
+  // True if either has blocked the other. Such a pair are never shown each
+  // other's spots and never matched, and neither is told why.
+  const blockedPair = (a, b) => blocks(a, b) || blocks(b, a);
+
+  // Two people have just met to hand over a spot. For a day afterwards each
+  // can still report or block the other; then who it was is forgotten.
+  function rememberBuddies(a, b) {
+    if (!a || !b) return;
+    const t = now();
+    a.lastBuddy = { userId: b.id, name: b.name, at: t };
+    b.lastBuddy = { userId: a.id, name: a.name, at: t };
+  }
 
   // Anonymous lifecycle log: the raw material for tuning the grace period,
   // the sizing margin and the matching weights. No ids, emails or locations.
@@ -1170,6 +1301,38 @@ function createCore(deps, overrides) {
     return value;
   }
 
+  // A mobile number in international form, or null. This checks shape, not
+  // existence: whether a number is real is found out by texting it.
+  function normalizePhone(raw) {
+    const value = String(raw || '').trim();
+    if (!/^\+?[\d\s().-]+$/.test(value)) return null;
+    let digits = value.replace(/\D/g, '');
+    let international = value.startsWith('+');
+    if (!international && digits.startsWith('00')) {
+      digits = digits.slice(2); // 00 is how most of the world dials "+"
+      international = true;
+    }
+    if (!international) {
+      const country = config.phoneDefaultCountryCode;
+      if (country === '1' && digits.length === 11 && digits[0] === '1') digits = digits.slice(1);
+      if (country !== '1') digits = digits.replace(/^0/, ''); // the trunk prefix isn't dialed from abroad
+      digits = country + digits;
+    }
+    if (digits.length < 8 || digits.length > 15 || digits[0] === '0') return null;
+    // North American numbers have a fixed shape, so typos can be caught here.
+    if (digits[0] === '1' && !/^1[2-9]\d{2}[2-9]\d{6}$/.test(digits)) return null;
+    return `+${digits}`;
+  }
+
+  // What someone typed to sign in: an email address or a mobile number.
+  function normalizeLogin(raw) {
+    const value = String(raw || '').trim();
+    if (value.includes('@') || !config.phoneSignIn) return { kind: 'email', to: normalizeEmail(value) };
+    const phone = normalizePhone(value);
+    if (!phone) throw fail(400, 'enter a valid email address or mobile number');
+    return { kind: 'phone', to: phone };
+  }
+
   function normalizeNeighborhood(n) {
     return String(n || '').toLowerCase().trim().replace(/\s+/g, '-').slice(0, 60);
   }
@@ -1177,54 +1340,92 @@ function createCore(deps, overrides) {
   // Step 1 of sign-in. Returns the plain code so the caller can deliver it;
   // only its hash is kept. Behaves the same whether or not an account exists,
   // so it can't be used to discover who has signed up.
-  function requestLoginCode(rawEmail) {
-    const email = normalizeEmail(rawEmail);
+  const isReviewLogin = (to) => !!config.reviewLogin && !!config.reviewCode && to === config.reviewLogin;
+
+  function requestLoginCode(rawLogin) {
+    const { kind, to } = normalizeLogin(rawLogin);
+    // Nothing is created or sent for the review account: its code is fixed.
+    if (isReviewLogin(to)) return { kind, to, code: null, review: true, [kind]: to };
     const t = now();
-    const existing = S().loginCodes[email];
+    const existing = S().loginCodes[to];
     if (existing && t - existing.sentAt < config.loginCodeResendSeconds * 1000) {
       throw fail(429, 'a code was just sent — wait a moment before requesting another');
     }
-    const recent = (S().codeRequests[email] || []).filter((sentAt) => t - sentAt < HOUR);
+    const recent = (S().codeRequests[to] || []).filter((sentAt) => t - sentAt < HOUR);
     if (recent.length >= config.loginCodeMaxPerHour) {
-      throw fail(429, 'too many codes requested for this email — try again in an hour');
+      throw fail(429, `too many codes requested for this ${kind === 'phone' ? 'number' : 'email'} — try again in an hour`);
     }
     recent.push(t);
-    S().codeRequests[email] = recent;
+    S().codeRequests[to] = recent;
 
     const code = deps.randomCode();
-    S().loginCodes[email] = {
-      hash: deps.hash(`${email}:${code}`),
+    S().loginCodes[to] = {
+      hash: deps.hash(`${to}:${code}`),
       expiresAt: t + config.loginCodeTtlMinutes * MINUTE,
       attempts: 0,
       sentAt: t,
     };
-    return { email, code };
+    return { kind, to, code, [kind]: to };
+  }
+
+  // The code could not be delivered, so it is of no use to anyone. The
+  // attempt still counts towards the hourly limit.
+  function discardLoginCode(rawLogin) {
+    delete S().loginCodes[normalizeLogin(rawLogin).to];
   }
 
   // Step 2 of sign-in. Creates the account on first use.
-  function verifyLoginCode(rawEmail, rawCode) {
-    const email = normalizeEmail(rawEmail);
-    const entry = S().loginCodes[email];
+  // The review account's fixed code never expires, so wrong guesses at it are
+  // counted and, past a handful in an hour, even the right code is refused.
+  function checkReviewCode(to, rawCode) {
+    const t = now();
+    const failures = (S().codeRequests[to] || []).filter((at) => t - at < HOUR);
+    if (failures.length >= config.reviewMaxFailuresPerHour) {
+      throw fail(429, 'too many attempts — try again in an hour');
+    }
+    if (!deps.safeEqual(String(rawCode || '').trim(), config.reviewCode)) {
+      failures.push(t);
+      S().codeRequests[to] = failures;
+      throw fail(401, 'that code is incorrect or has expired');
+    }
+  }
+
+  function checkSentCode(to, rawCode) {
+    const entry = S().loginCodes[to];
     if (!entry || entry.expiresAt <= now()) {
-      delete S().loginCodes[email];
+      delete S().loginCodes[to];
       throw fail(401, 'that code is incorrect or has expired');
     }
     entry.attempts += 1;
     if (entry.attempts > config.loginCodeMaxAttempts) {
-      delete S().loginCodes[email];
+      delete S().loginCodes[to];
       throw fail(429, 'too many attempts — request a new code');
     }
-    if (!deps.safeEqual(deps.hash(`${email}:${String(rawCode || '').trim()}`), entry.hash)) {
+    if (!deps.safeEqual(deps.hash(`${to}:${String(rawCode || '').trim()}`), entry.hash)) {
       throw fail(401, 'that code is incorrect or has expired');
     }
-    delete S().loginCodes[email]; // single use
+    delete S().loginCodes[to]; // single use
+  }
 
-    let user = S().users[S().emailIndex[email]];
+  function verifyLoginCode(rawLogin, rawCode) {
+    const { kind, to } = normalizeLogin(rawLogin);
+    if (isReviewLogin(to)) checkReviewCode(to, rawCode);
+    else checkSentCode(to, rawCode);
+
+    let user = S().users[S().logins[to]];
     const isNew = !user;
     if (!user) {
+      // An account that was suspended stays suspended if it is deleted and
+      // started again with the same email or number.
+      const ban = S().banned[banKey(to)];
       user = {
         id: deps.randomId(),
-        email,
+        email: kind === 'email' ? to : null,
+        phone: kind === 'phone' ? to : null,
+        acceptedTerms: null, // { version, at }
+        blocked: [], // people this user has blocked: { userId, name, at }
+        lastBuddy: null, // the person they last swapped with: { userId, name, at }
+        suspended: ban ? { at: ban.at, reason: '' } : null,
         name: '',
         neighborhood: '',
         vehicle: null,
@@ -1237,7 +1438,7 @@ function createCore(deps, overrides) {
         createdAt: now(),
       };
       S().users[user.id] = user;
-      S().emailIndex[email] = user.id;
+      S().logins[to] = user.id;
     }
 
     const token = deps.randomToken();
@@ -1276,8 +1477,15 @@ function createCore(deps, overrides) {
     return S().users[entry.userId] || null;
   }
 
+  const banKey = (login) => deps.hash(`ban:${login}`);
+  const loginsOf = (user) => [user.email, user.phone].filter(Boolean);
+
+  function termsAccepted(user) {
+    return !!(user && user.acceptedTerms && user.acceptedTerms.version === config.termsVersion);
+  }
+
   function isProfileComplete(user) {
-    return !!(user && user.name && user.neighborhood && user.vehicle && user.pin);
+    return !!(user && user.name && user.neighborhood && user.vehicle && user.pin && termsAccepted(user));
   }
 
   function requireProfile(user) {
@@ -1299,6 +1507,13 @@ function createCore(deps, overrides) {
     if (!name) throw fail(400, 'display name is required');
     if (!neighborhood) throw fail(400, 'neighborhood is required');
     const vehicle = vehicles.resolveVehicle((input && input.vehicle) || {});
+    // A display name is something other people will see, so the terms come first.
+    if (!termsAccepted(user)) {
+      if (!(input && input.acceptTerms === true)) {
+        throw fail(400, 'please accept the terms to continue', 'TERMS_REQUIRED');
+      }
+      user.acceptedTerms = { version: config.termsVersion, at: now() };
+    }
 
     // A different car or neighborhood can invalidate a spot or a match.
     releaseUserState(user);
@@ -1346,14 +1561,192 @@ function createCore(deps, overrides) {
     for (const [ticket, entry] of Object.entries(S().streamTickets)) {
       if (entry.userId === user.id) delete S().streamTickets[ticket];
     }
-    delete S().loginCodes[user.email];
-    delete S().codeRequests[user.email];
-    delete S().emailIndex[user.email];
+    for (const login of loginsOf(user)) {
+      delete S().loginCodes[login];
+      delete S().codeRequests[login];
+      delete S().logins[login];
+    }
+    // Nothing that names them stays behind: other people's block lists and
+    // memory of a last swap, reports about them, and their name on reports
+    // they made. (A suspension survives, as a hash: see verifyLoginCode.)
+    for (const other of Object.values(S().users)) {
+      other.blocked = (other.blocked || []).filter((entry) => entry.userId !== user.id);
+      if (other.lastBuddy && other.lastBuddy.userId === user.id) {
+        other.lastBuddy = null;
+        // They are still told what happened to their swap, just not with whom.
+        if (other.notice && other.notice.buddy) other.notice.buddy = '';
+      }
+    }
+    for (const report of Object.values(S().reports)) {
+      if (report.targetId === user.id) delete S().reports[report.id];
+      else if (report.reporterId === user.id) report.reporterId = null;
+    }
     delete S().users[user.id];
   }
 
   function dismissNotice(user, noticeId) {
     if (user.notice && user.notice.id === noticeId) user.notice = null;
+  }
+
+  // ---------- reporting and blocking ----------
+
+  // Which spots a person is shown. A neighborhood code is only a name, so two
+  // places could share one: "near you" is also bounded by real distance.
+  function canSee(user, spot) {
+    if (spot.userId === user.id || spot.claimedBy === user.id) return true;
+    if (spot.neighborhood !== user.neighborhood) return false;
+    if (blockedPair(user, S().users[spot.userId])) return false;
+    return !user.pin || geo.blocksBetween(user.pin, spot.pos) <= config.horizonBlocks;
+  }
+
+  // "The other person": on a spot, whoever is leaving it — or, for the person
+  // leaving, whoever is taking it. Without a spot, the person this user last
+  // swapped with. Nobody else can be named, so ids can't be fished for.
+  function otherPerson(user, input) {
+    input = input || {};
+    if (input.spotId) {
+      const spot = S().spots[input.spotId];
+      if (!spot || !canSee(user, spot)) throw fail(404, 'that spot is no longer listed');
+      const other = S().users[spot.userId === user.id ? spot.claimedBy : spot.userId];
+      if (!other) throw fail(404, 'nobody is taking that spot yet');
+      return { other, spot };
+    }
+    const buddy = user.lastBuddy;
+    const other = buddy && input.userId === buddy.userId ? S().users[buddy.userId] : null;
+    if (!other) throw fail(404, 'that person can no longer be found');
+    return { other, spot: null };
+  }
+
+  function block(user, other) {
+    if (!blocks(user, other)) {
+      if (user.blocked.length >= config.maxBlocked) throw fail(409, 'your block list is full — unblock someone first');
+      user.blocked.push({ userId: other.id, name: other.name, at: now() });
+    }
+    // Blocking ends any swap between the two, as if the blocker had cancelled.
+    for (const spot of Object.values(S().spots)) {
+      if (spot.userId === user.id && spot.claimedBy === other.id) {
+        withdrawSpot(spot, user.id);
+      } else if (spot.userId === other.id && spot.claimedBy === user.id) {
+        const request = requestOf(user.id);
+        if (request) dropRequest(request, user);
+      }
+    }
+    touch(user.neighborhood);
+  }
+
+  function blockUser(user, input) {
+    const { other } = otherPerson(user, input);
+    block(user, other);
+    return { blocked: true, name: other.name };
+  }
+
+  function unblockUser(user, userId) {
+    user.blocked = user.blocked.filter((entry) => entry.userId !== userId);
+    if (user.neighborhood) {
+      runMatching(user.neighborhood); // someone waiting may now have a spot they can take
+      touch(user.neighborhood);
+    }
+    return { blocked: false };
+  }
+
+  // A report goes to whoever runs the service (see listReports). It is not
+  // shown to the person it is about.
+  function reportUser(user, input) {
+    input = input || {};
+    if (!REPORT_REASONS.includes(input.reason)) throw fail(400, 'say what is wrong');
+    const { other, spot } = otherPerson(user, input);
+    const t = now();
+    const today = Object.values(S().reports).filter((r) => r.reporterId === user.id && t - r.at < DAY);
+    if (today.length >= config.reportsPerDay) {
+      throw fail(429, 'you have sent a lot of reports today — try again tomorrow');
+    }
+    const theirs = spot && spot.userId === other.id ? spot : null; // the reported person's own announcement
+    const report = {
+      id: deps.randomId(),
+      at: t,
+      reporterId: user.id,
+      targetId: other.id,
+      reason: input.reason,
+      details: String(input.details || '').trim().slice(0, 500),
+      // What the reporter was looking at. The spot will be gone long before
+      // anyone reads the report, so a copy is kept with it.
+      seen: {
+        name: other.name,
+        car: theirs ? theirs.car : '',
+        note: theirs && theirs.claimedBy === user.id ? theirs.note : '',
+      },
+      status: 'open',
+      resolution: null,
+      resolvedAt: null,
+    };
+    S().reports[report.id] = report;
+    deps.log({ event: 'report-filed', reason: report.reason });
+    if (input.block) block(user, other);
+    return { reported: true, blocked: !!input.block, name: other.name };
+  }
+
+  // ---------- the operator's side ----------
+
+  // Whoever runs the service has to be able to act on reports: read them,
+  // take a spot down, and suspend an account. These are reached only through
+  // the admin API, which is off unless the server is given an admin token.
+
+  function accountSummary(user) {
+    if (!user) return null; // the account has since been deleted
+    return {
+      id: user.id, name: user.name, email: user.email, phone: user.phone,
+      kudos: user.kudos || 0, suspended: !!user.suspended, createdAt: user.createdAt,
+    };
+  }
+
+  function listReports() {
+    const all = Object.values(S().reports);
+    return all.sort((a, b) => b.at - a.at).map((report) => Object.assign({}, report, {
+      reporter: accountSummary(S().users[report.reporterId]),
+      target: accountSummary(S().users[report.targetId]),
+      reportsAboutTarget: all.filter((r) => r.targetId === report.targetId).length,
+    }));
+  }
+
+  function resolveReport(reportId, resolution) {
+    const report = S().reports[reportId];
+    if (!report) throw fail(404, 'no such report');
+    report.status = 'resolved';
+    report.resolution = String(resolution || '').trim().slice(0, 500);
+    report.resolvedAt = now();
+    return report;
+  }
+
+  // A suspended account can still sign in, see that it is suspended, and
+  // delete itself. It can do nothing else.
+  function suspendUser(userId, reason) {
+    const user = S().users[userId];
+    if (!user) throw fail(404, 'no such account');
+    user.suspended = { at: now(), reason: String(reason || '').trim().slice(0, 200) };
+    for (const login of loginsOf(user)) S().banned[banKey(login)] = { at: user.suspended.at };
+    releaseUserState(user);
+    touch(user.neighborhood);
+    return accountSummary(user);
+  }
+
+  function unsuspendUser(userId) {
+    const user = S().users[userId];
+    if (!user) throw fail(404, 'no such account');
+    user.suspended = null;
+    for (const login of loginsOf(user)) delete S().banned[banKey(login)];
+    return accountSummary(user);
+  }
+
+  // Takes one announcement down without suspending anyone. Its owner is told;
+  // a taker who was matched with it is re-routed as if the owner had cancelled.
+  function removeSpot(spotId) {
+    const spot = S().spots[spotId];
+    if (!spot) throw fail(404, 'that spot is no longer listed');
+    const owner = S().users[spot.userId];
+    withdrawSpot(spot, spot.userId);
+    if (owner) setNotice(owner, 'spot-removed', {});
+    touch(spot.neighborhood);
+    return { removed: true };
   }
 
   // ---------- matching ----------
@@ -1362,6 +1755,7 @@ function createCore(deps, overrides) {
   function eligible(request, spot, taker, t) {
     if (spot.neighborhood !== request.neighborhood) return null;
     if (spot.claimedBy || spot.userId === request.userId || spot.expiresAt <= t) return null;
+    if (blockedPair(taker, S().users[spot.userId])) return null;
 
     const { fit } = vehicles.fitFor(spot.vehicleLengthM, taker.vehicle.lengthM);
     if (fit === 'too-big') return null;
@@ -1489,6 +1883,7 @@ function createCore(deps, overrides) {
 
     logSpot(event, spot, { reason: reason || null, reportedBy: by });
     delete S().spots[spot.id];
+    rememberBuddies(leaver, taker);
 
     let rerouted = null;
     if (request && request.spotId === spot.id) {
@@ -1547,6 +1942,7 @@ function createCore(deps, overrides) {
       }
       const request = requestOf(spot.claimedBy);
       if (request && request.spotId === spot.id) delete S().requests[request.id];
+      rememberBuddies(leaver, taker);
       logSpot('completed', spot, { confirmedBy: role });
     } else {
       logSpot('withdrawn', spot, { reason: 'left' });
@@ -1655,7 +2051,8 @@ function createCore(deps, overrides) {
     requireProfile(user);
     const t = now();
     const spot = S().spots[spotId];
-    if (!spot || spot.neighborhood !== user.neighborhood || (!spot.claimedBy && spot.expiresAt <= t)) {
+    if (!spot || spot.neighborhood !== user.neighborhood || (!spot.claimedBy && spot.expiresAt <= t) ||
+        blockedPair(user, S().users[spot.userId])) {
       throw fail(404, 'that spot is no longer available');
     }
     if (spot.userId === user.id) throw fail(400, "you can't claim your own spot");
@@ -1697,6 +2094,7 @@ function createCore(deps, overrides) {
       spot.status = 'open';
       logSpot('released', spot);
       const leaver = S().users[spot.userId];
+      rememberBuddies(leaver, user);
       if (leaver) {
         setNotice(leaver, 'swap-cancelled', {
           role: 'leaver', by: 'taker', reason: null, buddy: user.name, rerouted: null,
@@ -1753,6 +2151,7 @@ function createCore(deps, overrides) {
     const taker = S().users[spot.claimedBy];
     const request = taker ? requestOf(taker.id) : null;
     if (request && request.spotId === spot.id) delete S().requests[request.id];
+    rememberBuddies(leaver, taker);
     if (leaver) setNotice(leaver, 'swap-timed-out', { role: 'leaver', buddy: taker ? taker.name : '' });
     if (taker) setNotice(taker, 'swap-timed-out', { role: 'taker', buddy: leaver ? leaver.name : '' });
     logSpot('timed-out', spot);
@@ -1809,6 +2208,15 @@ function createCore(deps, overrides) {
     for (const [ticket, entry] of Object.entries(S().streamTickets)) {
       if (entry.expiresAt <= t) { delete S().streamTickets[ticket]; dirty = true; }
     }
+    for (const user of Object.values(S().users)) {
+      if (user.lastBuddy && t - user.lastBuddy.at >= config.buddyMemoryHours * HOUR) { user.lastBuddy = null; dirty = true; }
+    }
+    for (const report of Object.values(S().reports)) {
+      if (report.status === 'resolved' && t - report.resolvedAt >= config.reportRetentionDays * DAY) {
+        delete S().reports[report.id];
+        dirty = true;
+      }
+    }
 
     for (const neighborhood of touched) touch(neighborhood);
     return dirty || touched.size > 0;
@@ -1816,12 +2224,19 @@ function createCore(deps, overrides) {
 
   // ---------- what each person is shown ----------
 
-  // What a user sees about themselves. The email never appears anywhere else,
-  // and neither does the pin.
+  // What a user sees about themselves. Their email, number and pin never
+  // appear anywhere else.
   function selfView(user) {
+    const buddy = user.lastBuddy && S().users[user.lastBuddy.userId] ? user.lastBuddy : null;
     return {
       id: user.id,
       email: user.email,
+      phone: user.phone,
+      termsAccepted: termsAccepted(user),
+      suspended: !!user.suspended,
+      blocked: (user.blocked || []).map(({ userId, name }) => ({ userId, name })),
+      // The person they last swapped with, while they can still report or block them.
+      lastBuddy: buddy ? { userId: buddy.userId, name: buddy.name, blocked: blocks(user, { id: buddy.userId }) } : null,
       name: user.name,
       neighborhood: user.neighborhood,
       vehicle: user.vehicle,
@@ -1920,15 +2335,8 @@ function createCore(deps, overrides) {
 
   // Everything one user's screen needs, in one read.
   function stateFor(user) {
-    // A neighborhood code is only a name, so two places could share one. What
-    // counts as "near you" is therefore also bounded by real distance.
-    const nearby = (s) =>
-      s.userId === user.id ||
-      s.claimedBy === user.id ||
-      !user.pin ||
-      geo.blocksBetween(user.pin, s.pos) <= config.horizonBlocks;
-    const spots = !user.neighborhood ? [] : Object.values(S().spots)
-      .filter((s) => s.neighborhood === user.neighborhood && nearby(s))
+    const spots = Object.values(S().spots)
+      .filter((s) => canSee(user, s))
       .sort((a, b) => a.leavingAt - b.leavingAt)
       .map((s) => spotView(s, user));
     const request = requestOf(user.id);
@@ -1941,7 +2349,9 @@ function createCore(deps, overrides) {
   }
 
   return Object.assign(core, {
+    normalizeLogin,
     requestLoginCode,
+    discardLoginCode,
     verifyLoginCode,
     getUserByToken,
     revokeSession,
@@ -1953,6 +2363,14 @@ function createCore(deps, overrides) {
     setPro,
     deleteAccount,
     dismissNotice,
+    blockUser,
+    unblockUser,
+    reportUser,
+    listReports,
+    resolveReport,
+    suspendUser,
+    unsuspendUser,
+    removeSpot,
     createAnnouncement,
     completeSwap,
     reportLost,
@@ -1970,7 +2388,7 @@ function createCore(deps, overrides) {
   });
 }
 
-module.exports = { createCore, emptyState, DEFAULT_CONFIG, LOST_REASONS };
+module.exports = { createCore, emptyState, upgradeState, DEFAULT_CONFIG, LOST_REASONS, REPORT_REASONS };
 
 },
 'api': function (module, exports, require, process) {
@@ -2013,15 +2431,26 @@ const DEFAULT_MAP = {
   start: { lat: 20, lng: 0, zoom: 1.2 },
 };
 
-// options.sendLoginCode(email, code): delivers a sign-in code.
+// options.sendLoginCode(kind, to, code): delivers a sign-in code, by email
+//   (kind 'email') or text message (kind 'phone').
 // options.showLoginCodes: also hand the code to the browser (development and
-// the standalone demo only).
+//   the standalone demo only).
 // options.map: where the map imagery comes from and where it opens.
+// options.operator: { name, supportEmail } of whoever runs this service.
+// options.isAdmin(token): true for the operator's own token. Without it the
+//   admin routes do not exist.
 function createApi(core, options) {
-  function requireUser(token) {
+  // A suspended account may look at itself, sign out and delete itself.
+  function requireUser(token, evenIfSuspended) {
     const user = core.getUserByToken(token);
     if (!user) throw fail(401, 'sign in required');
+    if (user.suspended && !evenIfSuspended) throw fail(403, 'this account is suspended', 'SUSPENDED');
     return user;
+  }
+
+  function requireAdmin(token) {
+    // Indistinguishable from a route that doesn't exist.
+    if (!options.isAdmin || !options.isAdmin(token)) throw fail(404, 'not found');
   }
 
   // request: { method, path, query: URLSearchParams, body: object, token }
@@ -2044,6 +2473,9 @@ function createApi(core, options) {
         maxArriveMinutes: c.maxArriveMinutes,
         leadMinutesOptions: c.leadMinutesOptions,
         maxWaitMinutes: c.maxWaitMinutes,
+        signIn: { phone: !!c.phoneSignIn, defaultCountryCode: c.phoneDefaultCountryCode },
+        termsVersion: c.termsVersion,
+        operator: options.operator || { name: '', supportEmail: '' },
       });
     }
 
@@ -2057,14 +2489,30 @@ function createApi(core, options) {
 
     // ---------- passwordless sign-in ----------
 
+    // "login" is an email address or a mobile number. ("email" is the old
+    // name for the same field.)
     if (name === 'POST /api/auth/request') {
-      const { email, code } = core.requestLoginCode(body.email);
-      await options.sendLoginCode(email, code);
-      return ok(Object.assign({ ok: true }, options.showLoginCodes ? { devCode: code } : {}));
+      const { kind, to, code, review } = core.requestLoginCode(body.login !== undefined ? body.login : body.email);
+      // The review account has a fixed code; there is nothing to send or show.
+      if (review) return ok({ ok: true, sentBy: kind === 'phone' ? 'text' : 'email' });
+      try {
+        await options.sendLoginCode(kind, to, code);
+      } catch (err) {
+        core.discardLoginCode(to); // nobody received it
+        if (err.status) throw err;
+        if (options.reportError) options.reportError(err);
+        throw fail(502, kind === 'phone'
+          ? "we couldn't text that number — check it, or use your email instead"
+          : "we couldn't send that email — check the address and try again");
+      }
+      return ok(Object.assign(
+        { ok: true, sentBy: kind === 'phone' ? 'text' : 'email' },
+        options.showLoginCodes ? { devCode: code } : {}
+      ));
     }
 
     if (name === 'POST /api/auth/verify') {
-      const result = core.verifyLoginCode(body.email, body.code);
+      const result = core.verifyLoginCode(body.login !== undefined ? body.login : body.email, body.code);
       return ok({ token: result.token, user: core.selfView(result.user) });
     }
 
@@ -2075,7 +2523,7 @@ function createApi(core, options) {
 
     // ---------- account ----------
 
-    if (name === 'GET /api/me') return ok({ user: core.selfView(requireUser(token)) });
+    if (name === 'GET /api/me') return ok({ user: core.selfView(requireUser(token, true)) });
 
     if (name === 'PUT /api/me') {
       return ok({ user: core.selfView(core.updateProfile(requireUser(token), body)) });
@@ -2090,8 +2538,35 @@ function createApi(core, options) {
     }
 
     if (name === 'DELETE /api/me') {
-      core.deleteAccount(requireUser(token));
+      core.deleteAccount(requireUser(token, true));
       return ok({ ok: true });
+    }
+
+    // ---------- reporting and blocking ----------
+
+    // body: { spotId } for the other person on a spot, or { userId } for the
+    // person you last swapped with; plus { reason, details, block } on a report.
+    if (name === 'POST /api/reports') return ok(core.reportUser(requireUser(token), body), 201);
+
+    if (name === 'POST /api/blocks') return ok(core.blockUser(requireUser(token), body), 201);
+
+    const unblock = path.match(/^\/api\/blocks\/([\w-]+)$/);
+    if (method === 'DELETE' && unblock) return ok(core.unblockUser(requireUser(token), unblock[1]));
+
+    // ---------- the operator ----------
+
+    if (path.startsWith('/api/admin/')) {
+      requireAdmin(token);
+      if (name === 'GET /api/admin/reports') return ok({ reports: core.listReports() });
+      const admin = path.match(/^\/api\/admin\/(reports|users|spots)\/([\w-]+)(?:\/(resolve|suspend|unsuspend))?$/);
+      if (admin) {
+        const [, what, id, verb] = admin;
+        if (method === 'POST' && what === 'reports' && verb === 'resolve') return ok({ report: core.resolveReport(id, body.resolution) });
+        if (method === 'POST' && what === 'users' && verb === 'suspend') return ok({ user: core.suspendUser(id, body.reason) });
+        if (method === 'POST' && what === 'users' && verb === 'unsuspend') return ok({ user: core.unsuspendUser(id) });
+        if (method === 'DELETE' && what === 'spots' && !verb) return ok(core.removeSpot(id));
+      }
+      throw fail(404, 'not found');
     }
 
     if (name === 'POST /api/notice/dismiss') {
@@ -2242,7 +2717,15 @@ return { vehicles: require('./vehicles'), geo: require('./geo'), core: require('
   function load() {
     try {
       const saved = JSON.parse(localStorage.getItem(DB_KEY));
-      if (saved && saved.users && saved.requests) return saved;
+      // Data from an earlier copy of this file is brought up to date, not thrown away.
+      if (saved && saved.users && saved.requests) {
+        const state = coreModule.upgradeState(saved);
+        // The made-up neighbors don't read terms; treat them as having agreed.
+        for (const user of Object.values(state.users)) {
+          if (user.bot && !user.acceptedTerms) user.acceptedTerms = { version: core.config.termsVersion, at: Date.now() };
+        }
+        return state;
+      }
     } catch {
       /* start fresh */
     }
@@ -2334,7 +2817,12 @@ return { vehicles: require('./vehicles'), geo: require('./geo'), core: require('
     const bot = {
       id: `bot-${uid()}`,
       bot: true,
-      email: '',
+      email: null,
+      phone: null,
+      acceptedTerms: { version: core.config.termsVersion, at: Date.now() },
+      blocked: [],
+      lastBuddy: null,
+      suspended: null,
       name: pick(NAMES),
       neighborhood: near.neighborhood,
       vehicle: vehicles.resolveVehicle({ make: model.make, model: model.model, color: pick(COLORS) }),
@@ -3322,7 +3810,7 @@ const FT_PER_M = 3.28084;
 // The connecting screen doubles as a loading screen: even an instant match is
 // held back this long, so the search is something you can see happen.
 const MIN_CONNECT_MS = 2800;
-const VIEWS = ['auth', 'profile', 'area', 'app', 'announce', 'request', 'connect'];
+const VIEWS = ['auth', 'suspended', 'profile', 'area', 'app', 'announce', 'request', 'connect', 'report'];
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -3331,11 +3819,12 @@ let me = null;
 let config = {
   gracePeriodMinutes: 15, sizeClasses: [], leadMinutesOptions: [], maxRadiusBlocks: 10,
   metersPerBlock: 80, etaMetersPerMinute: 270, horizonBlocks: 40, maxArriveMinutes: 90, map: null,
+  signIn: { phone: false }, operator: { name: '', supportEmail: '' },
 };
 let catalog = [];
 let appState = { spots: [], request: null, notice: null };
 let currentView = 'auth';
-let pendingEmail = '';
+let pendingLogin = '';
 let pollTimer = null;
 let tickTimer = null;
 let stream = null;
@@ -3354,6 +3843,7 @@ const ui = {
   lostPanel: null, // id of the spot whose "someone else took it" panel is open
   seenNoticeId: undefined, // undefined until the first state has loaded
   connect: null, // { revealAt, intro, banner, pending, mapSpot } while the connecting screen is up
+  report: null, // { target, name } while the report screen is up
 };
 
 // ---------- helpers ----------
@@ -3383,6 +3873,11 @@ async function api(path, options = {}) {
   if (res.status === 401 && token && !path.startsWith('/api/auth/')) {
     signOutLocal();
     throw new Error('Your session ended — please sign in again.');
+  }
+  if (res.status === 403 && body.code === 'SUSPENDED' && me && !me.suspended) {
+    me.suspended = true;
+    stopLive();
+    route();
   }
   if (!res.ok) {
     throw Object.assign(new Error(body.error || `request failed (${res.status})`), { code: body.code });
@@ -3484,7 +3979,7 @@ function button(label, cls, onClick) {
 function show(view) {
   currentView = view;
   for (const name of VIEWS) $(`#view-${name}`).hidden = name !== view;
-  $('#me-label').hidden = !['app', 'announce', 'request', 'connect'].includes(view);
+  $('#me-label').hidden = !['app', 'announce', 'request', 'connect', 'report'].includes(view);
   if (view !== 'connect') {
     animation?.stop();
     connectTimers.forEach(clearTimeout);
@@ -3509,7 +4004,7 @@ function signOutLocal() {
   sessionStore.removeItem(TOKEN_KEY);
   token = null;
   me = null;
-  pendingEmail = '';
+  pendingLogin = '';
   appState = { spots: [], request: null, notice: null };
   ui.seenNoticeId = undefined;
   ui.connect = null;
@@ -3525,7 +4020,13 @@ function route() {
   if (!me) {
     showEmailStep();
     show('auth');
-  } else if (!me.name || !me.neighborhood || !me.vehicle) {
+  } else if (me.suspended) {
+    const email = config.operator.supportEmail;
+    $('#suspended-contact').textContent = email
+      ? `If you think this is a mistake, write to ${email}.`
+      : '';
+    show('suspended');
+  } else if (!me.name || !me.neighborhood || !me.vehicle || !me.termsAccepted) {
     openProfile(false);
   } else if (!me.pin) {
     openArea(false);
@@ -3702,19 +4203,28 @@ function showEmailStep() {
   $('#dev-code').hidden = true;
 }
 
+// Whether a mobile number can be used depends on whether the server can send texts.
+function renderSignIn() {
+  const phone = config.signIn && config.signIn.phone;
+  $('#login-label').textContent = phone ? 'Email or mobile number' : 'Email';
+  $('#email-form').elements.login.placeholder = phone ? 'you@example.com or 555 010 0123' : 'you@example.com';
+  $('#btn-change-email').textContent = phone ? 'Use a different email or number' : 'Use a different email';
+}
+
 $('#email-form').addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = new FormData(e.target).get('email').trim();
+  const login = new FormData(e.target).get('login').trim();
   try {
-    const { devCode } = await send('POST', '/api/auth/request', { email });
-    pendingEmail = email;
-    $('#code-email').textContent = email;
+    const { devCode, sentBy } = await send('POST', '/api/auth/request', { login });
+    pendingLogin = login;
+    $('#code-email').textContent = login;
+    $('#code-how').textContent = sentBy === 'text' ? 'texted' : 'emailed';
     $('#email-form').hidden = true;
     $('#code-form').hidden = false;
     const codeInput = $('#code-form').elements.code;
     if (devCode) {
       // Only sent by a server running in dev mode (or by the standalone demo).
-      $('#dev-code').textContent = `Email delivery is off in this demo, so here is your code: ${devCode}`;
+      $('#dev-code').textContent = `Nothing is really sent in this demo, so here is your code: ${devCode}`;
       $('#dev-code').hidden = false;
       codeInput.value = devCode;
     }
@@ -3728,7 +4238,7 @@ $('#code-form').addEventListener('submit', async (e) => {
   e.preventDefault();
   const code = new FormData(e.target).get('code').trim();
   try {
-    const result = await send('POST', '/api/auth/verify', { email: pendingEmail, code });
+    const result = await send('POST', '/api/auth/verify', { login: pendingLogin, code });
     token = result.token;
     sessionStore.setItem(TOKEN_KEY, token);
     me = result.user;
@@ -3800,6 +4310,11 @@ function openProfile(editing) {
   $('#profile-title').textContent = editing ? 'Edit profile & vehicle' : 'Set up your profile';
   $('#btn-profile-cancel').hidden = !editing;
   $('#profile-edit-note').hidden = !editing;
+  // Asked once, and again only if the terms change.
+  const needsTerms = !(me && me.termsAccepted);
+  $('#terms-row').hidden = !needsTerms;
+  form.elements.acceptTerms.required = needsTerms;
+  if (needsTerms && me && me.name && me.vehicle) $('#profile-title').textContent = 'Please accept the updated terms';
   if (me) {
     form.elements.name.value = me.name || '';
     form.elements.neighborhood.value = me.neighborhood || '';
@@ -3836,6 +4351,7 @@ $('#profile-form').addEventListener('submit', async (e) => {
       name: data.name,
       neighborhood: data.neighborhood,
       vehicle: { make: data.make, model: data.model, color: data.color, sizeClass: data.sizeClass || '' },
+      acceptTerms: data.acceptTerms === 'on',
     });
     me = user;
     route();
@@ -3929,46 +4445,55 @@ function noticeText(n) {
   const next = n.rerouted === 'matched'
     ? "We've already lined up another spot for you."
     : "You're now first in line for the next spot that fits.";
+  // The other person's name is gone if they have since deleted their account.
+  const Buddy = n.buddy || 'Your swap buddy';
+  const buddy = n.buddy || 'your swap buddy';
   switch (n.kind) {
     case 'swap-completed':
       return {
         tone: 'ok',
         title: 'Swap complete — +1 Kudos',
-        body: `You and ${n.buddy} pulled it off. You now have ${n.kudos} Kudos.`,
+        body: `You and ${buddy} pulled it off. You now have ${n.kudos} Kudos.`,
       };
     case 'spot-lost': {
       if (n.role === 'leaver') {
         return {
           tone: 'warn',
-          title: `${n.buddy} couldn't get the spot`,
-          body: `${n.buddy} reported that your spot was taken before they could park. No Kudos for this one.`,
+          title: `${Buddy} couldn't get the spot`,
+          body: `${Buddy} reported that your spot was taken before they could park. No Kudos for this one.`,
         };
       }
       const who = { 'non-app': "a driver who isn't on SpotSwap", 'app-user': 'a different SpotSwap driver' }[n.reason] || 'someone else';
       return {
         tone: 'warn',
         title: 'Your spot was taken',
-        body: `${n.buddy} let us know that the spot went to ${who}. No Kudos for this one. ${next}`,
+        body: `${Buddy} let us know that the spot went to ${who}. No Kudos for this one. ${next}`,
       };
     }
     case 'swap-cancelled':
       if (n.role === 'leaver') {
         return {
           tone: 'warn',
-          title: `${n.buddy} cancelled`,
+          title: `${Buddy} cancelled`,
           body: 'Your spot is on offer to other neighbors again.',
         };
       }
       return {
         tone: 'warn',
-        title: `${n.buddy} is no longer leaving`,
+        title: `${Buddy} is no longer leaving`,
         body: `That spot isn't opening up after all. ${next}`,
       };
     case 'swap-timed-out':
       return {
         tone: 'warn',
         title: 'Swap not confirmed',
-        body: `Nobody confirmed your swap with ${n.buddy}, so no Kudos were awarded. Next time, tap “Handoff done” or “I'm parked”.`,
+        body: `Nobody confirmed your swap with ${buddy}, so no Kudos were awarded. Next time, tap “Handoff done” or “I'm parked”.`,
+      };
+    case 'spot-removed':
+      return {
+        tone: 'warn',
+        title: 'Your announcement was taken down',
+        body: `The people who run SpotSwap removed it for breaking the community rules.${config.operator.supportEmail ? ` Questions: ${config.operator.supportEmail}` : ''}`,
       };
     case 'request-expired':
       return {
@@ -4000,11 +4525,108 @@ function renderNotice() {
   if (!notice) return;
   const words = noticeText(notice);
   box.className = `notice ${words.tone}`;
+  const about = notice.buddy && me.lastBuddy && me.lastBuddy.name === notice.buddy ? me.lastBuddy : null;
   box.replaceChildren(
     h('strong', { text: words.title }),
     h('p', { text: words.body }),
+    about ? safetyLinks({ userId: about.userId }, about.name, about.blocked) : null,
     button('Dismiss', 'link', dismissNotice)
   );
+}
+
+// ---------- reporting and blocking ----------
+
+// Two separate, plainly labelled actions wherever another person is shown.
+// `target` says who: { spotId } is the other person on that spot, and
+// { userId } is the person you last swapped with.
+function safetyLinks(target, name, alreadyBlocked) {
+  return h('div', { class: 'safety' },
+    button(`Report ${name}`, 'link', () => openReport(target, name, alreadyBlocked)),
+    alreadyBlocked ? null : button(`Block ${name}`, 'link', () => blockPerson(target, name)));
+}
+
+function openReport(target, name, alreadyBlocked) {
+  ui.report = { target, name };
+  const form = $('#report-form');
+  form.reset();
+  $('#report-title').textContent = `Report ${name}`;
+  $('#report-block-label').textContent = `Also block ${name}, so you aren't shown or matched with each other again`;
+  form.elements.block.closest('label').hidden = !!alreadyBlocked;
+  form.elements.block.checked = !alreadyBlocked;
+  show('report');
+}
+
+$('#report-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  if (!ui.report) return;
+  const data = new FormData(e.target);
+  const { target, name } = ui.report;
+  try {
+    const result = await send('POST', '/api/reports', {
+      ...target,
+      reason: data.get('reason'),
+      details: data.get('details'),
+      block: data.get('block') === 'on',
+    });
+    ui.report = null;
+    show('app');
+    await refresh();
+    toast(result.blocked
+      ? `Thanks — your report has been sent, and ${name} is blocked.`
+      : 'Thanks — your report has been sent.');
+  } catch (err) {
+    fail(err);
+  }
+});
+
+async function blockPerson(target, name) {
+  const sure = confirm(
+    `Block ${name}?\n\nYou won't be shown each other's spots or matched with each other, and they won't be told. ` +
+    'If you are in a swap with them right now, it ends.'
+  );
+  if (!sure) return;
+  try {
+    await send('POST', '/api/blocks', target);
+    if (currentView === 'connect') closeConnect();
+    await refresh();
+    toast(`${name} is blocked. You can undo this under “People you've blocked”.`);
+  } catch (err) {
+    fail(err);
+    refresh();
+  }
+}
+
+async function unblockPerson(entry) {
+  try {
+    await api(`/api/blocks/${encodeURIComponent(entry.userId)}`, { method: 'DELETE' });
+    await refresh();
+    toast(`${entry.name} is no longer blocked.`);
+  } catch (err) {
+    fail(err);
+  }
+}
+
+// The quiet end of the home screen: who you've blocked, who you last swapped
+// with, which account this is, and how to reach whoever runs the service.
+function renderAccount() {
+  const blocked = me.blocked || [];
+  $('#blocked-box').hidden = !blocked.length;
+  $('#blocked-people').replaceChildren(...blocked.map((entry) => h('div', { class: 'blocked-row' },
+    h('span', { text: entry.name }),
+    button('Unblock', 'link', () => unblockPerson(entry)))));
+
+  const buddy = me.lastBuddy;
+  const line = $('#last-buddy');
+  line.hidden = !buddy;
+  if (buddy) {
+    line.replaceChildren(
+      `Your last swap was with ${buddy.name}. Something wrong? `,
+      safetyLinks({ userId: buddy.userId }, buddy.name, buddy.blocked));
+  }
+
+  $('#signed-in-as').textContent = `Signed in as ${me.email || me.phone}.`;
+  const email = config.operator.supportEmail;
+  $('#support-contact').replaceChildren(...(email ? [' · ', h('a', { href: `mailto:${email}`, text: 'Contact us' })] : []));
 }
 
 // ---------- home: your swap ----------
@@ -4145,6 +4767,7 @@ function leaverCard(spot) {
       button('✅ Handoff done', 'primary', () => completeSwap(spot)),
       button('Someone else took it', '', () => { ui.lostPanel = spot.id; renderApp(); }),
       button('Cancel', '', () => cancelAnnouncement(spot))));
+    card.append(safetyLinks({ spotId: spot.id }, spot.claimerName));
   } else {
     card.append(h('div', { class: 'card-actions' },
       button("I've left", '', () => completeSwap(spot)),
@@ -4177,6 +4800,7 @@ function takerCard(spot, request) {
       button('Show on map', '', () => openConnect({ intro: 'resume' })),
       button('It was taken', '', () => { ui.lostPanel = spot.id; renderApp(); }),
       button('Cancel', '', cancelRequest)));
+    card.append(safetyLinks({ spotId: spot.id }, spot.ownerName));
   }
   return card;
 }
@@ -4220,6 +4844,7 @@ function feedCard(spot) {
   if (spot.status !== 'claimed' && spot.fit !== 'too-big' && !matchedElsewhere) {
     card.append(h('div', { class: 'card-actions' }, button("🚗 I'll take it", 'primary', () => claimSpot(spot))));
   }
+  card.append(safetyLinks({ spotId: spot.id }, spot.ownerName));
   return card;
 }
 
@@ -4273,6 +4898,7 @@ function renderHomeMap(visible, mine, matchedSpot) {
 function renderApp() {
   if (currentView !== 'app' || !me) return;
   renderNotice();
+  renderAccount();
 
   const mine = appState.spots.find((s) => s.isMine);
   const request = appState.request;
@@ -4681,16 +5307,18 @@ function renderConnect() {
 
 $('#btn-edit-profile').addEventListener('click', () => openProfile(true));
 
-$('#btn-logout').addEventListener('click', async () => {
+$('#btn-logout').addEventListener('click', () => signOut());
+
+async function signOut() {
   try {
     await send('POST', '/api/auth/logout');
   } catch {
     /* signing out locally is what matters */
   }
   signOutLocal();
-});
+}
 
-$('#btn-delete').addEventListener('click', async () => {
+async function deleteAccount() {
   if (!confirm('Delete your account? This removes your profile, vehicle, pin, Kudos and anything you have in progress. It cannot be undone.')) {
     return;
   }
@@ -4702,7 +5330,12 @@ $('#btn-delete').addEventListener('click', async () => {
   } catch (err) {
     fail(err);
   }
-});
+}
+
+$('#btn-delete').addEventListener('click', deleteAccount);
+// A suspended account keeps these two.
+$('#btn-suspended-logout').addEventListener('click', signOut);
+$('#btn-suspended-delete').addEventListener('click', deleteAccount);
 
 // ---------- keeping the screen current ----------
 
@@ -4807,6 +5440,7 @@ async function boot() {
   }
   SpotMap.init(config.map);
   renderCatalogLists();
+  renderSignIn();
   if (token) {
     try {
       me = (await api('/api/me')).user;
@@ -4851,6 +5485,10 @@ boot();
     'thing fetched from the internet is the map itself — OpenStreetMap\'s map, served by OpenFreeMap, ' +
     'which sees the area you look at and nothing else. <strong>Open this file in a second tab</strong> and sign in with a ' +
     'different email to be a second real person.'));
+
+  // The terms and privacy pages are served by the real server. A file has
+  // nowhere to serve them from, so here their names are just words.
+  for (const link of document.querySelectorAll('.legal a[href^="/"]')) link.replaceWith(link.textContent);
 
   // ---------- a sample place, instead of your real location ----------
 

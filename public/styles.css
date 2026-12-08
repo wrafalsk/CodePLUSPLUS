@@ -62,7 +62,7 @@ form label {
   font-weight: 600;
 }
 
-input, select {
+input, select, textarea {
   display: block;
   width: 100%;
   margin-top: 0.3rem;
@@ -221,6 +221,14 @@ label.check input {
 .card .buddy { margin-top: 0.35rem; font-size: 0.9rem; }
 
 .card-actions { margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+/* "Report" and "Block": always there, never loud. */
+.safety { margin-top: 0.4rem; display: flex; flex-wrap: wrap; gap: 0 1rem; }
+.safety button.link { font-size: 0.8rem; padding: 0.35rem 0; }
+#last-buddy .safety { display: inline-flex; margin: 0; }
+.blocked-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.blocked-row button.link { padding: 0.35rem 0; }
+.legal a, .safety a { color: inherit; }
+textarea { resize: vertical; }
 .card-actions button { font-size: 0.85rem; padding: 0.45rem 0.8rem; }
 
 /* The "someone else took the spot" questions, inside a card. */
@@ -380,3 +388,12 @@ button.locate { width: 100%; margin-top: 0.5rem; }
 
 #view-connect h2 { font-size: 1.3rem; margin-top: 0.75rem; }
 #view-connect .card-actions { margin-top: 1rem; }
+
+/* The terms, privacy and account-deletion pages: plain documents. */
+.legal-page { padding-bottom: 3rem; }
+.legal-page h1 { font-size: 1.5rem; margin: 0.5rem 0; }
+.legal-page h2 { font-size: 1.1rem; margin: 1.75rem 0 0.5rem; }
+.legal-page li { margin: 0.35rem 0; }
+.legal-page table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+.legal-page th, .legal-page td { text-align: left; vertical-align: top; padding: 0.5rem 0.5rem 0.5rem 0; border-bottom: 1px solid var(--border); }
+.legal-page th { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }

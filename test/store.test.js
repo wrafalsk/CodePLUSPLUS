@@ -16,7 +16,7 @@ function makeUser(name, { neighborhood = 'testville', make = 'Honda', model = 'C
   const email = `${name.toLowerCase()}-${counter++}@example.com`;
   const { code } = store.requestLoginCode(email);
   const { token, user } = store.verifyLoginCode(email, code);
-  store.updateProfile(user, { name, neighborhood, vehicle: { make, model, color } });
+  store.updateProfile(user, { name, neighborhood, vehicle: { make, model, color }, acceptTerms: true });
   store.updateArea(user, { pin, radiusBlocks: 4, anyDistance: false });
   return Object.assign(user, { token });
 }
@@ -127,7 +127,7 @@ test('the profile is not complete until a parking pin is saved', () => {
   assert.throws(() => store.updateArea(user, { pin: HOME, radiusBlocks: 3 }), (err) => err.code === 'PROFILE_INCOMPLETE',
     'the profile comes first');
 
-  store.updateProfile(user, { name: 'NoPin', neighborhood: 'pinville', vehicle: { make: 'Honda', model: 'Fit' } });
+  store.updateProfile(user, { name: 'NoPin', neighborhood: 'pinville', vehicle: { make: 'Honda', model: 'Fit' }, acceptTerms: true });
   assert.strictEqual(store.isProfileComplete(user), false);
   assert.throws(() => store.createAnnouncement(user, { mode: 'warming', pos: HOME }), (err) => err.code === 'PROFILE_INCOMPLETE');
   assert.throws(() => store.createRequest(user, {}), (err) => err.code === 'PROFILE_INCOMPLETE');
@@ -181,4 +181,80 @@ test('deleting an account removes the user, their session and what they had in p
   const again = store.verifyLoginCode(user.email, code);
   assert.strictEqual(again.isNew, true);
   assert.notStrictEqual(again.user.id, user.id);
+});
+
+// ---------- signing in with a mobile number ----------
+
+test('a mobile number signs in like an email does, however it is typed', () => {
+  const first = store.requestLoginCode('(415) 555-0132');
+  assert.deepStrictEqual(
+    { kind: first.kind, to: first.to, phone: first.phone },
+    { kind: 'phone', to: '+14155550132', phone: '+14155550132' },
+    'a number without a country code is taken to be a US one'
+  );
+  assert.match(first.code, /^\d{6}$/);
+
+  const signup = store.verifyLoginCode('+1 415 555 0132', first.code);
+  assert.strictEqual(signup.isNew, true);
+  assert.strictEqual(signup.user.phone, '+14155550132');
+  assert.strictEqual(signup.user.email, null);
+  assert.strictEqual(store.selfView(signup.user).phone, '+14155550132');
+
+  delete store.state.loginCodes['+14155550132']; // pretend the resend wait has passed
+  const second = store.requestLoginCode('1-415-555-0132');
+  const login = store.verifyLoginCode('4155550132', second.code);
+  assert.strictEqual(login.isNew, false);
+  assert.strictEqual(login.user.id, signup.user.id, 'the same number in another format is the same account');
+});
+
+test('numbers from other countries are accepted with a country code; nonsense is not', () => {
+  assert.strictEqual(store.requestLoginCode('+44 20 7946 0958').to, '+442079460958');
+  assert.strictEqual(store.normalizeLogin('0044 20 7946 0958').to, '+442079460958', '00 is "+" in most of the world');
+  assert.strictEqual(store.normalizeLogin('+81 3-1234-5678').to, '+81312345678');
+
+  for (const bad of ['555-0132', '+1 055 555 0100', '415 155 0100', '12345', '+', 'call me', '+44 20 7946 0958 ext 2', '']) {
+    assert.throws(() => store.requestLoginCode(bad), /valid email address or mobile number/, `"${bad}" is refused`);
+  }
+  // Anything with an @ is treated as an email address, and held to that standard.
+  assert.throws(() => store.requestLoginCode('415@555'), /valid email address/);
+});
+
+test('an email and a number are separate accounts, each with its own limits', () => {
+  const byEmail = store.requestLoginCode('twoways@example.com');
+  const byPhone = store.requestLoginCode('212-555-0147');
+  const a = store.verifyLoginCode('twoways@example.com', byEmail.code).user;
+  const b = store.verifyLoginCode('212-555-0147', byPhone.code).user;
+  assert.notStrictEqual(a.id, b.id);
+
+  // A code sent to one is no use for the other.
+  delete store.state.loginCodes['+12125550147'];
+  const again = store.requestLoginCode('212-555-0147');
+  assert.throws(() => store.verifyLoginCode('twoways@example.com', again.code), /incorrect or has expired/);
+
+  // The 30-second wait and the hourly cap apply to a number just as to an email.
+  assert.throws(() => store.requestLoginCode('(212) 555-0147'), (err) => err.status === 429);
+  for (let i = 0; i < 3; i++) {
+    delete store.state.loginCodes['+12125550147'];
+    store.requestLoginCode('212-555-0147');
+  }
+  delete store.state.loginCodes['+12125550147'];
+  assert.throws(() => store.requestLoginCode('212-555-0147'), /too many codes requested for this number/);
+});
+
+test('a code that could not be delivered is thrown away', () => {
+  const { to } = store.requestLoginCode('646-555-0119');
+  assert.ok(store.state.loginCodes[to]);
+  store.discardLoginCode('646 555 0119');
+  assert.strictEqual(store.state.loginCodes[to], undefined);
+  store.requestLoginCode('646-555-0119'); // no 30-second wait after a failed delivery
+});
+
+test('deleting an account that signs in by number erases the number', () => {
+  const { code } = store.requestLoginCode('718-555-0164');
+  const { user } = store.verifyLoginCode('718-555-0164', code);
+  store.deleteAccount(user);
+  assert.ok(!JSON.stringify(store.state).includes('7185550164'));
+  delete store.state.loginCodes['+17185550164'];
+  const fresh = store.requestLoginCode('718-555-0164');
+  assert.strictEqual(store.verifyLoginCode('718-555-0164', fresh.code).isNew, true);
 });

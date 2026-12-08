@@ -45,7 +45,7 @@ function harness(overrides) {
     const email = `${name.toLowerCase()}@example.com`;
     const { code } = core.requestLoginCode(email);
     const { user } = core.verifyLoginCode(email, code);
-    core.updateProfile(user, { name, neighborhood, vehicle: { make, model } });
+    core.updateProfile(user, { name, neighborhood, vehicle: { make, model }, acceptTerms: true });
     core.updateArea(user, { pin, radiusBlocks: radius, anyDistance });
     if (pro) core.setPro(user, true);
     return user;
@@ -869,4 +869,361 @@ test('the whole state survives being saved and reloaded as JSON', () => {
   const reloadedTess = h.core.state.users[tess.id];
   assert.deepStrictEqual(h.core.reportLost(reloadedLee, spot.id, 'non-app'), { rerouted: 'queued', buddy: 'Tess' });
   assert.strictEqual(h.core.stateFor(reloadedTess).request.priority, true);
+});
+
+// ---------- the terms ----------
+
+test('the terms are accepted before a profile exists, and again when they change', () => {
+  const h = harness();
+  const { code } = h.core.requestLoginCode('newcomer@example.com');
+  const { user } = h.core.verifyLoginCode('newcomer@example.com', code);
+  const profile = { name: 'New', neighborhood: 'hood', vehicle: { make: 'Honda', model: 'Fit' } };
+
+  assert.throws(() => h.core.updateProfile(user, profile), (err) => err.code === 'TERMS_REQUIRED');
+  assert.strictEqual(user.name, '', 'nothing is saved until they are accepted');
+  assert.throws(() => h.core.updateProfile(user, { ...profile, acceptTerms: 'yes' }), (err) => err.code === 'TERMS_REQUIRED',
+    'only a plain true counts');
+
+  h.core.updateProfile(user, { ...profile, acceptTerms: true });
+  h.core.updateArea(user, { pin: at(0, 0), radiusBlocks: 4 });
+  assert.deepStrictEqual(user.acceptedTerms, { version: h.core.config.termsVersion, at: h.clock.t });
+  assert.strictEqual(h.core.selfView(user).termsAccepted, true);
+  h.core.updateProfile(user, { ...profile, name: 'Newer' }); // not asked twice
+
+  // New terms: until they are accepted, the account can look but not act.
+  h.core.config.termsVersion = 'next';
+  assert.strictEqual(h.core.selfView(user).termsAccepted, false);
+  assert.strictEqual(h.core.selfView(user).profileComplete, false);
+  assert.throws(() => h.warming(user), (err) => err.code === 'PROFILE_INCOMPLETE');
+  h.core.updateProfile(user, { ...profile, acceptTerms: true });
+  assert.strictEqual(h.core.selfView(user).profileComplete, true);
+});
+
+// ---------- reporting and blocking ----------
+
+test('people who have blocked each other are not shown or matched to each other, either way', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const bea = h.person('Bea');
+
+  const first = h.warming(lee);
+  assert.deepStrictEqual(h.core.blockUser(tess, { spotId: first.id }), { blocked: true, name: 'Lee' });
+  assert.deepStrictEqual(h.core.selfView(tess).blocked, [{ userId: lee.id, name: 'Lee' }]);
+  assert.deepStrictEqual(h.core.selfView(lee).blocked, [], 'the person blocked is not told');
+
+  // Tess no longer sees Lee's spot, cannot take it by hand, and is not matched with it.
+  assert.deepStrictEqual(h.core.stateFor(tess).spots, []);
+  assert.throws(() => h.core.claimAnnouncement(tess, first.id), /no longer available/);
+  h.core.createRequest(tess, {});
+  assert.strictEqual(h.request(tess).status, 'searching');
+  assert.strictEqual(h.core.stateFor(bea).spots.length, 1, 'everyone else is unaffected');
+
+  // And the other way round: Lee is not shown or given a spot of Tess's.
+  h.core.cancelRequest(tess);
+  h.core.cancelAnnouncement(lee, first.id);
+  h.warming(tess);
+  assert.deepStrictEqual(h.core.stateFor(lee).spots, []);
+  h.core.createRequest(lee, {});
+  assert.strictEqual(h.request(lee).status, 'searching');
+
+  // Unblocking puts things back, and a request that was waiting is matched at once.
+  assert.deepStrictEqual(h.core.unblockUser(tess, lee.id), { blocked: false });
+  assert.strictEqual(h.request(lee).status, 'matched');
+});
+
+test('blocking the person you are swapping with ends the swap', () => {
+  // The leaver blocks the taker: the announcement comes down and the taker,
+  // who has done nothing wrong as far as the app can tell, goes to the front.
+  let h = harness();
+  let lee = h.person('Lee');
+  let tess = h.person('Tess');
+  let spot = h.warming(lee);
+  h.core.createRequest(tess, {});
+  h.core.blockUser(lee, { spotId: spot.id });
+  assert.strictEqual(h.core.state.spots[spot.id], undefined);
+  assert.strictEqual(h.request(tess).status, 'searching');
+  assert.strictEqual(h.request(tess).priority, true);
+  assert.strictEqual(lee.kudos, 0);
+  h.warming(lee);
+  assert.strictEqual(h.request(tess).status, 'searching', 'and they are not matched with each other again');
+
+  // The taker blocks the leaver: the taker's request ends and the spot is offered again.
+  h = harness();
+  lee = h.person('Lee');
+  tess = h.person('Tess');
+  spot = h.warming(lee);
+  h.core.createRequest(tess, {});
+  h.core.blockUser(tess, { spotId: spot.id });
+  assert.strictEqual(h.request(tess), null);
+  assert.strictEqual(h.core.state.spots[spot.id].status, 'open');
+  assert.strictEqual(h.core.stateFor(lee).notice.kind, 'swap-cancelled');
+});
+
+test('only someone you can see can be reported or blocked', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const far = h.person('Far', { pin: at(100, 0) }); // same neighborhood name, another part of town
+  const elsewhere = h.person('Else', { neighborhood: 'other-hood' });
+  const spot = h.warming(lee);
+
+  for (const stranger of [far, elsewhere]) {
+    assert.throws(() => h.core.blockUser(stranger, { spotId: spot.id }), (err) => err.status === 404);
+    assert.throws(() => h.core.reportUser(stranger, { spotId: spot.id, reason: 'fake' }), (err) => err.status === 404);
+  }
+  // Nobody is taking Lee's spot, so Lee has nobody to report on it.
+  assert.throws(() => h.core.reportUser(lee, { spotId: spot.id, reason: 'unsafe' }), (err) => err.status === 404);
+  // An account id on its own names nobody.
+  assert.throws(() => h.core.blockUser(far, { userId: lee.id }), (err) => err.status === 404);
+  assert.throws(() => h.core.reportUser(far, { userId: lee.id, reason: 'other' }), (err) => err.status === 404);
+});
+
+test('a report keeps what was seen, is limited per day, and can block at the same time', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const bea = h.person('Bea');
+  const spot = h.core.createAnnouncement(lee, { mode: 'warming', pos: at(0, 0), note: 'rude note' });
+
+  assert.throws(() => h.core.reportUser(bea, { spotId: spot.id, reason: 'because' }), /say what is wrong/);
+
+  // A neighbor who only sees the card reports the name; the note was never shown to them.
+  h.core.reportUser(bea, { spotId: spot.id, reason: 'offensive', details: '  the name  ' });
+  // The person matched with the spot did see the note.
+  h.core.createRequest(tess, {});
+  assert.deepStrictEqual(
+    h.core.reportUser(tess, { spotId: spot.id, reason: 'offensive', block: true }),
+    { reported: true, blocked: true, name: 'Lee' }
+  );
+  assert.strictEqual(h.request(tess), null, 'blocking ended the swap');
+
+  const reports = h.core.listReports();
+  assert.strictEqual(reports.length, 2);
+  const fromBea = reports.find((r) => r.reporter.id === bea.id);
+  const fromTess = reports.find((r) => r.reporter.id === tess.id);
+  assert.deepStrictEqual(fromBea.seen, { name: 'Lee', car: 'Honda Civic', note: '' });
+  assert.strictEqual(fromBea.details, 'the name');
+  assert.strictEqual(fromTess.seen.note, 'rude note');
+  assert.strictEqual(fromBea.target.email, 'lee@example.com', 'the operator can tell which account it is');
+  assert.strictEqual(fromBea.reportsAboutTarget, 2);
+  assert.strictEqual(fromBea.status, 'open');
+
+  // Lee, the person reported, is told nothing.
+  assert.ok(!JSON.stringify(h.core.stateFor(lee)).includes('report'));
+
+  // The leaver can report the person taking their spot, too.
+  h.core.cancelAnnouncement(lee, spot.id);
+  const again = h.warming(lee);
+  h.core.createRequest(bea, {});
+  h.core.reportUser(lee, { spotId: again.id, reason: 'unsafe' });
+  assert.strictEqual(h.core.listReports().find((r) => r.reporter.id === lee.id).target.id, bea.id);
+
+  // No more than ten a day from one person.
+  for (let i = 0; i < 9; i++) h.core.reportUser(lee, { spotId: again.id, reason: 'other' });
+  assert.throws(() => h.core.reportUser(lee, { spotId: again.id, reason: 'other' }), (err) => err.status === 429);
+  h.advance(24 * 60);
+  // (a day later the spot has long gone, so there is nothing left to report on)
+  assert.throws(() => h.core.reportUser(lee, { spotId: again.id, reason: 'other' }), (err) => err.status === 404);
+});
+
+test('after a swap, the other person can still be reported or blocked for a day', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const spot = h.warming(lee);
+  h.core.createRequest(tess, {});
+  h.core.completeSwap(tess, spot.id);
+
+  assert.deepStrictEqual(h.core.selfView(lee).lastBuddy, { userId: tess.id, name: 'Tess', blocked: false });
+  assert.deepStrictEqual(h.core.selfView(tess).lastBuddy, { userId: lee.id, name: 'Lee', blocked: false });
+
+  h.core.reportUser(lee, { userId: tess.id, reason: 'unsafe', details: 'shouted at me' });
+  h.core.blockUser(lee, { userId: tess.id });
+  assert.strictEqual(h.core.selfView(lee).lastBuddy.blocked, true);
+  assert.strictEqual(h.core.listReports()[0].seen.name, 'Tess');
+
+  h.advance(24 * 60);
+  assert.strictEqual(h.core.selfView(tess).lastBuddy, null, 'then who it was is forgotten');
+  assert.strictEqual(tess.lastBuddy, null);
+  assert.throws(() => h.core.reportUser(tess, { userId: lee.id, reason: 'other' }), (err) => err.status === 404);
+  assert.deepStrictEqual(h.core.selfView(lee).blocked, [{ userId: tess.id, name: 'Tess' }], 'the block itself stays');
+});
+
+test('every way a swap can end leaves the two able to report each other', () => {
+  for (const end of ['lost', 'leaver cancels', 'taker cancels', 'nobody confirms']) {
+    const h = harness();
+    const lee = h.person('Lee');
+    const tess = h.person('Tess');
+    const spot = h.warming(lee);
+    h.core.createRequest(tess, {});
+    if (end === 'lost') h.core.reportLost(lee, spot.id, 'non-app');
+    if (end === 'leaver cancels') h.core.cancelAnnouncement(lee, spot.id);
+    if (end === 'taker cancels') h.core.cancelRequest(tess);
+    if (end === 'nobody confirms') h.advance(31);
+    assert.strictEqual(h.core.selfView(lee).lastBuddy.name, 'Tess', end);
+    assert.strictEqual(h.core.selfView(tess).lastBuddy.name, 'Lee', end);
+  }
+});
+
+// ---------- the operator's side ----------
+
+test('a suspended account loses what it had in play and stays suspended if started again', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const spot = h.warming(lee);
+  h.core.createRequest(tess, {});
+
+  const summary = h.core.suspendUser(lee.id, 'abusive notes');
+  assert.strictEqual(summary.suspended, true);
+  assert.strictEqual(h.core.selfView(lee).suspended, true);
+  assert.strictEqual(h.core.state.spots[spot.id], undefined, 'their announcement is taken down');
+  assert.strictEqual(h.request(tess).priority, true, 'and the person matched with it is looked after');
+
+  // Deleting the account and signing up again with the same email does not shake it off...
+  h.core.deleteAccount(lee);
+  assert.deepStrictEqual(Object.keys(h.core.state.banned), ['hash(ban:lee@example.com)'], 'what is kept is a hash of the address');
+  assert.deepStrictEqual(h.core.state.logins, { 'tess@example.com': tess.id });
+  const { code } = h.core.requestLoginCode('lee@example.com');
+  const { user: again, isNew } = h.core.verifyLoginCode('lee@example.com', code);
+  assert.strictEqual(isNew, true);
+  assert.strictEqual(h.core.selfView(again).suspended, true);
+
+  // ...until the operator lifts it.
+  assert.strictEqual(h.core.unsuspendUser(again.id).suspended, false);
+  h.core.deleteAccount(again);
+  const second = h.core.requestLoginCode('lee@example.com');
+  assert.strictEqual(h.core.selfView(h.core.verifyLoginCode('lee@example.com', second.code).user).suspended, false);
+
+  assert.throws(() => h.core.suspendUser('nobody', ''), (err) => err.status === 404);
+});
+
+test('the operator can take one spot down and close a report; closed reports age out', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const spot = h.core.createAnnouncement(lee, { mode: 'warming', pos: at(0, 0), note: 'something unpleasant' });
+  h.core.createRequest(tess, {});
+  h.core.reportUser(tess, { spotId: spot.id, reason: 'offensive' });
+
+  assert.deepStrictEqual(h.core.removeSpot(spot.id), { removed: true });
+  assert.strictEqual(h.core.state.spots[spot.id], undefined);
+  assert.strictEqual(h.core.stateFor(lee).notice.kind, 'spot-removed');
+  assert.strictEqual(h.core.stateFor(tess).notice.kind, 'swap-cancelled');
+  assert.strictEqual(h.request(tess).priority, true);
+  assert.strictEqual(h.core.selfView(lee).suspended, false, 'taking a spot down suspends nobody');
+
+  const [report] = h.core.listReports();
+  const closed = h.core.resolveReport(report.id, 'note removed, warned');
+  assert.strictEqual(closed.status, 'resolved');
+  assert.strictEqual(closed.resolution, 'note removed, warned');
+  assert.throws(() => h.core.resolveReport('nope', ''), (err) => err.status === 404);
+
+  h.clock.t += 89 * 24 * 60 * MIN;
+  h.core.sweep();
+  assert.strictEqual(h.core.listReports().length, 1);
+  h.clock.t += 2 * 24 * 60 * MIN;
+  h.core.sweep();
+  assert.strictEqual(h.core.listReports().length, 0, 'a dealt-with report is deleted after 90 days');
+});
+
+test('deleting an account takes its name off block lists and reports', () => {
+  const h = harness();
+  const lee = h.person('Lee');
+  const tess = h.person('Tess');
+  const bea = h.person('Bea');
+  const spot = h.warming(lee);
+  h.core.reportUser(tess, { spotId: spot.id, reason: 'fake', block: true }); // about Lee
+  h.core.createRequest(bea, {});
+  h.core.reportUser(lee, { spotId: spot.id, reason: 'unsafe' }); // by Lee, about Bea
+  h.core.completeSwap(lee, spot.id);
+  assert.strictEqual(h.core.selfView(bea).lastBuddy.name, 'Lee');
+
+  h.core.deleteAccount(lee);
+  assert.deepStrictEqual(h.core.selfView(tess).blocked, []);
+  assert.strictEqual(h.core.selfView(bea).lastBuddy, null);
+  const reports = h.core.listReports();
+  assert.strictEqual(reports.length, 1, 'the report about them is gone with them');
+  assert.strictEqual(reports[0].target.id, bea.id);
+  assert.strictEqual(reports[0].reporter, null, 'the report they made stays, without their name on it');
+  assert.deepStrictEqual(
+    { kind: h.core.stateFor(bea).notice.kind, buddy: h.core.stateFor(bea).notice.buddy },
+    { kind: 'swap-completed', buddy: '' },
+    'Bea still knows the swap happened, but not with whom'
+  );
+  const everything = JSON.stringify(h.core.state);
+  for (const trace of [`"${lee.id}"`, 'lee@example.com', '"Lee"']) {
+    assert.ok(!everything.includes(trace), `no ${trace} left anywhere`);
+  }
+});
+
+test('data saved by an earlier version is brought up to date', () => {
+  const { upgradeState } = require('../server/core');
+  const old = {
+    users: { u1: { id: 'u1', email: 'old@example.com', name: 'Old', neighborhood: 'hood', vehicle: null, pin: null, kudos: 3 } },
+    emailIndex: { 'old@example.com': 'u1' },
+    loginCodes: {}, codeRequests: {}, sessions: {}, streamTickets: {}, spots: {}, requests: {},
+  };
+  const state = upgradeState(JSON.parse(JSON.stringify(old)));
+  assert.deepStrictEqual(state.logins, { 'old@example.com': 'u1' });
+  assert.strictEqual(state.emailIndex, undefined);
+  assert.deepStrictEqual(state.reports, {});
+  assert.deepStrictEqual(state.banned, {});
+  assert.deepStrictEqual(
+    { phone: state.users.u1.phone, blocked: state.users.u1.blocked, acceptedTerms: state.users.u1.acceptedTerms, suspended: state.users.u1.suspended, lastBuddy: state.users.u1.lastBuddy },
+    { phone: null, blocked: [], acceptedTerms: null, suspended: null, lastBuddy: null }
+  );
+  assert.strictEqual(state.users.u1.kudos, 3, 'nothing that was there is lost');
+
+  // The account still works: it signs in, and is asked to accept the terms.
+  const h = harness();
+  h.core.state = state;
+  const { code } = h.core.requestLoginCode('old@example.com');
+  const { user, isNew } = h.core.verifyLoginCode('old@example.com', code);
+  assert.strictEqual(isNew, false);
+  assert.strictEqual(h.core.selfView(user).termsAccepted, false);
+});
+
+// ---------- the review account ----------
+
+test('the review account signs in with a fixed code, and only that account does', () => {
+  const h = harness({ reviewLogin: 'reviewer@example.com', reviewCode: '424242' });
+
+  const asked = h.core.requestLoginCode(' Reviewer@Example.com ');
+  assert.deepStrictEqual(asked, { kind: 'email', to: 'reviewer@example.com', code: null, review: true, email: 'reviewer@example.com' });
+  assert.deepStrictEqual(h.core.state.loginCodes, {}, 'nothing is created, so nothing is sent');
+
+  // It works again and again, with no waiting and no hourly cap.
+  let id;
+  for (let i = 0; i < 12; i++) {
+    h.core.requestLoginCode('reviewer@example.com');
+    const { user, isNew } = h.core.verifyLoginCode('reviewer@example.com', '424242');
+    assert.strictEqual(isNew, i === 0);
+    id = id || user.id;
+    assert.strictEqual(user.id, id);
+  }
+
+  // The fixed code is no use for anyone else.
+  const other = h.core.requestLoginCode('someone@example.com');
+  assert.strictEqual(other.code, '123456');
+  assert.throws(() => h.core.verifyLoginCode('someone@example.com', '424242'), /incorrect or has expired/);
+
+  // Guessing at it is cut off, even for the right answer, until the hour is up.
+  for (let i = 0; i < 10; i++) {
+    assert.throws(() => h.core.verifyLoginCode('reviewer@example.com', '000000'), (err) => err.status === 401);
+  }
+  assert.throws(() => h.core.verifyLoginCode('reviewer@example.com', '424242'), (err) => err.status === 429);
+  h.advance(61);
+  assert.strictEqual(h.core.verifyLoginCode('reviewer@example.com', '424242').user.id, id);
+});
+
+test('with no review account configured, no login is special', () => {
+  const h = harness();
+  const asked = h.core.requestLoginCode('reviewer@example.com');
+  assert.strictEqual(asked.review, undefined);
+  assert.strictEqual(asked.code, '123456');
+  assert.throws(() => h.core.verifyLoginCode('reviewer@example.com', ''), /incorrect or has expired/);
+  // A code alone, without a login, configures nothing either.
+  const half = harness({ reviewCode: '424242' });
+  assert.strictEqual(half.core.requestLoginCode('reviewer@example.com').review, undefined);
 });

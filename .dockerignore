@@ -1,0 +1,12 @@
+# Only package.json, server/ and public/ go into the image (see Dockerfile).
+.git
+.github
+node_modules
+test
+tools
+docs
+standalone
+spotswap-standalone.html
+*.md
+fly.toml
+railway.json
